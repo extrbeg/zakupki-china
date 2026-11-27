@@ -7,6 +7,7 @@
 import type { Cost, Dataset } from './model';
 import type { CostingResult } from './costing/types';
 import { compareOrders } from './numbering';
+import { PLANNED_DELIVERY_PREFIX, plannedDeliveryCost } from './delivery';
 
 export interface CostOrderShare { orderId: string; rub: number; pct: number }
 export interface OrderShipmentShare { cost: Cost; shipmentId: string; rub: number; pct: number }
@@ -71,7 +72,13 @@ export function shipmentOfCost(ds: Pick<Dataset, 'declarations'>, c: Pick<Cost, 
 export function orderShipmentShares(ds: Dataset, costing: CostingResult, orderId: string): OrderShipmentShare[] {
   const lines = batchLines(costing);
   const out: OrderShipmentShare[] = [];
-  for (const c of ds.costs) {
+  // плановая доставка поставок по ставке (её считает движок, в журнале её нет) — тоже доля поставки
+  const planned = costing.costsRub
+    .filter((r) => r.costId.startsWith(PLANNED_DELIVERY_PREFIX))
+    .map((r) => ds.shipments.find((sh) => `${PLANNED_DELIVERY_PREFIX}${sh.id}` === r.costId))
+    .map((sh) => (sh ? plannedDeliveryCost(ds, sh, '') : null))
+    .filter((c): c is Cost => c !== null);
+  for (const c of [...ds.costs, ...planned]) {
     const shipmentId = shipmentOfCost(ds, c);
     if (shipmentId === undefined) continue;
     const share = sharesFrom(ds, costing, c.id, lines).find((s) => s.orderId === orderId);

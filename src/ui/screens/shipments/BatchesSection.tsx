@@ -2,17 +2,20 @@
 // «Добавить из заказа» — товары заказа с остатком; форма добавления/правки одной партии (истории 14, 38, 46).
 
 import { Link } from 'react-router-dom';
-import { SHORT } from '../../../domain/labels';
+import { F, SHORT } from '../../../domain/labels';
 import { compareOrders, orderRef } from '../../../domain/numbering';
 import { useMemo, useState } from 'react';
 import { newId } from '../../../domain/ids';
 import type { Batch, Dataset, Line, Order, Shipment } from '../../../domain/model';
 import { validateBatchQty } from '../../../domain/validation';
 import { useData } from '../../DataContext';
-import { AddableSelect, ConfirmDelete, ErrorBanner, FormGrid, NumberField, isBadNumber, type DataColumn } from '../../components';
+import { AddableSelect, ConfirmDelete, ErrorBanner, Field, FormGrid, NumberField, isBadNumber, type DataColumn } from '../../components';
 import { cleanRecord } from '../../directories/records';
-import { formatMoney, formatQty, formatQtyUnit, unitOf } from '../../format';
-import { lineChoices, proportionalDefaults, shippedQty } from './shipmentLogic';
+import { CURRENCY_SHORT, formatMoney, formatNumber, formatQty, formatQtyUnit, unitOf } from '../../format';
+import { batchDefaults, lineChoices, lineWithPack, packHistory, proportionalDefaults, shippedQty } from './shipmentLogic';
+import { PACK_KEYS, batchPack, hasPack, linePack, packCbm, packOf, packText, packTotals, type Pack } from '../../../domain/packing';
+import { deliveryEstimate } from '../../../domain/delivery';
+import { pickRate } from '../../../domain/rates';
 import { batchTitle } from './ShipmentWarnings';
 import { SendToShipment, type SendResult } from './SendToShipment';
 
@@ -26,10 +29,14 @@ function BatchForm({ shipment, batch, onDone }: FormProps) {
   const [lineId, setLineId] = useState<string | undefined>(batch?.lineId);
   const [qty, setQty] = useState<number | undefined>(batch?.qty);
   // Пока поле не правили руками — в нём доля позиции пропорционально количеству.
-  const [own, setOwn] = useState<{ cbm: boolean; weight: boolean; places: boolean }>({
-    cbm: batch?.cbm !== undefined, weight: batch?.weight !== undefined, places: batch?.places !== undefined,
+  const [own, setOwn] = useState<{ cbm: boolean; weight: boolean; places: boolean }>(() => {
+    // своё значение — то, что не совпадает с расчётом по упаковке партии
+    const calc = batch ? packTotals(batchPack(batch, ds.lines.find((l) => l.id === batch.lineId)), batch.qty) : {};
+    return { cbm: batch?.cbm !== undefined && batch.cbm !== calc.cbm, weight: batch?.weight !== undefined && batch.weight !== calc.weight, places: batch?.places !== undefined && batch.places !== calc.places };
   });
   const [vals, setVals] = useState<{ cbm?: number; weight?: number; places?: number }>({ cbm: batch?.cbm, weight: batch?.weight, places: batch?.places });
+  // своя копия упаковки партии: у новой — актуальная упаковка товара; правка здесь обновляет и товар в заказе
+  const [pack, setPack] = useState<Pack>(() => (batch ? batchPack(batch, ds.lines.find((l) => l.id === batch.lineId)) : {}));
   const [declarationId, setDeclarationId] = useState<string | undefined>(batch?.declarationId);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState<unknown>(undefined);
@@ -37,7 +44,9 @@ function BatchForm({ shipment, batch, onDone }: FormProps) {
 
   const choices = useMemo(() => lineChoices(ds), [ds]);
   const line = ds.lines.find((l) => l.id === lineId);
-  const defaults = proportionalDefaults(line, isBadNumber(qty) ? undefined : qty);
+  const cleanPack = packOf(pack);
+  const defaults = batchDefaults(line, isBadNumber(qty) ? undefined : qty, cleanPack);
+  const history = packHistory(ds, line, cleanPack, batch?.id);
   const shown = {
     cbm: own.cbm ? vals.cbm : defaults.cbm,
     weight: own.weight ? vals.weight : defaults.weight,
@@ -49,6 +58,7 @@ function BatchForm({ shipment, batch, onDone }: FormProps) {
     setLineId(id);
     const l = ds.lines.find((x) => x.id === id);
     if (l) setQty(l.qty - shippedQty(ds, l.id, batch?.id));
+    setPack(linePack(l));
     setOwn({ cbm: false, weight: false, places: false });
     setErrors({});
   };
@@ -64,8 +74,13 @@ function BatchForm({ shipment, batch, onDone }: FormProps) {
     }
     const record = cleanRecord<Batch>({
       id: batch?.id ?? newId('bat'), shipmentId: shipment.id, lineId: lineId ?? '', qty: qty ?? 0,
-      cbm: shown.cbm, weight: shown.weight, places: shown.places, declarationId,
+      cbm: shown.cbm, weight: shown.weight, places: shown.places, declarationId, ...cleanPack,
     });
+    for (const k of PACK_KEYS) {
+      const v = pack[k];
+      if (isBadNumber(v)) found[k] = 'Введите число';
+      else if (v !== undefined && v < 0) found[k] = 'Не может быть отрицательным';
+    }
     if (lineId && !found.qty) Object.assign(found, validateBatchQty(ds, { ...record, qty: qty ?? 0 }));
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -73,6 +88,10 @@ function BatchForm({ shipment, batch, onDone }: FormProps) {
     setSaveError(undefined);
     try {
       await data.save('batches', record);
+      // новая упаковка из поставки становится актуальной у товара в заказе (прежние поставки хранят свою копию)
+      const current = line ? ds.lines.find((l) => l.id === line.id) ?? line : undefined;
+      const updated = current ? lineWithPack(current, cleanPack) : null;
+      if (updated) await data.save('lines', updated);
       onDone();
     } catch (e) {
       setSaveError(e);
@@ -100,11 +119,37 @@ function BatchForm({ shipment, batch, onDone }: FormProps) {
           label="Кол-во в партии" value={qty} required error={errors.qty} onChange={setQty}
           hint={remaining !== undefined ? `Остаток позиции: ${formatQtyUnit(remaining, unitOf(ds.lines.find((l) => l.id === lineId)))}` : undefined}
         />
-        <NumberField label="CBM" value={shown.cbm} error={errors.cbm} onChange={(v) => { setOwn((o) => ({ ...o, cbm: true })); setVals((s) => ({ ...s, cbm: v })); }} />
-        <NumberField label="Вес, кг" value={shown.weight} error={errors.weight} onChange={(v) => { setOwn((o) => ({ ...o, weight: true })); setVals((s) => ({ ...s, weight: v })); }} />
-        <NumberField label="Мест" value={shown.places} error={errors.places} onChange={(v) => { setOwn((o) => ({ ...o, places: true })); setVals((s) => ({ ...s, places: v })); }} />
+        {PACK_KEYS.map((k) => (
+          <NumberField
+            key={k} label={k === 'unitsPerPack' ? `В упаковке, ${unitOf(line)}` : F[k]} value={pack[k]} error={errors[k]}
+            hint={k === 'packWeight' ? 'брутто, одной упаковки' : undefined}
+            onChange={(v) => setPack((p) => ({ ...p, [k]: v }))}
+          />
+        ))}
+        <Field label={F.packCbm} hint="Д × Ш × В / 1 000 000">
+          {({ id }) => <span id={id} className="readonly-value" data-testid="pack-cbm">{formatNumber(packCbm(cleanPack) ?? null, 4)}</span>}
+        </Field>
+        {(['cbm', 'weight', 'places'] as const).map((k) => (
+          <NumberField
+            key={k} label={k === 'cbm' ? F.cbmTotal : k === 'weight' ? F.weightTotal : F.places} value={shown[k]} error={errors[k]}
+            hint={own[k] ? 'своё значение; сотрите — посчитается заново' : packTotals(cleanPack, qty)[k] !== undefined ? 'посчитано по упаковке' : undefined}
+            onChange={(v) => { setOwn((o) => ({ ...o, [k]: v !== undefined })); setVals((s) => ({ ...s, [k]: v })); }}
+          />
+        ))}
         <AddableSelect label="Декларация" search value={declarationId} placeholder="— без декларации —" options={declOptions} onChange={setDeclarationId} />
       </FormGrid>
+      {line && !batch && !hasPack(linePack(line)) ? <p className="ship-muted">В заказе упаковки этого товара нет — введите её здесь, она сохранится и в товар заказа.</p> : null}
+      {history.length > 0 ? (
+        <div className="ship-pack-history" aria-label="Прежняя упаковка">
+          <span className="ship-muted">Прежде (справка, история не меняется):</span>
+          {history.map((h) => (
+            <span key={h.key} className="ship-pack-history__item">
+              {h.text} — {h.where}
+              <button type="button" className="btn btn--small" onClick={() => setPack(h.pack)}>Подставить</button>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="ui-card__actions">
         <button type="submit" className="btn btn--primary" disabled={busy}>{batch ? 'Сохранить партию' : 'Добавить партию'}</button>
         {batch ? <button type="button" className="btn" onClick={onDone}>Отмена</button> : null}
@@ -150,6 +195,12 @@ export function BatchesSection({ shipment, highlightId }: { shipment: Shipment; 
   const decls = ds.declarations.filter((d) => d.shipmentId === shipment.id);
   const editing = rows.find((b) => b.id === editId);
   const groups = groupBatches(ds, rows);
+  // доставка по ставке (или сумме вручную) поставки: на партию и на единицу; рубли — по курсу на сегодня, как плановые затраты поставки
+  const delivery = deliveryEstimate(ds, shipment);
+  const rubRate = delivery.currency === 'RUB' ? 1 : pickRate(ds.rates, delivery.currency, data.today)?.rate;
+  const deliveryOf = (b: Batch) => delivery.rows.find((r) => r.batchId === b.id);
+  const money = (n: number | null | undefined, cur: string) => (n === null || n === undefined ? '' : `${formatMoney(n)} ${cur}`);
+  const rub = (n: number | null | undefined) => (n === null || n === undefined || rubRate === undefined ? '' : `${formatMoney(n * rubRate)} ₽`);
 
   const run = async (fn: () => Promise<void>) => {
     setRowError(undefined);
@@ -178,6 +229,28 @@ export function BatchesSection({ shipment, highlightId }: { shipment: Shipment; 
         return d === undefined ? '' : <span className="ship-muted" title="Из позиции пропорционально количеству">{formatQty(d)}</span>;
       },
     })),
+    {
+      key: 'pack', header: SHORT.pack, render: (b) => {
+        const line = ds.lines.find((l) => l.id === b.lineId);
+        return <span className="ship-pack">{packText(batchPack(b, line), unitOf(line)) || <span className="ship-muted">—</span>}</span>;
+      },
+    },
+    ...(delivery.mode === 'none' ? [] : [
+      {
+        key: 'deliveryBatch', header: SHORT.deliveryBatch, align: 'right' as const,
+        render: (b: Batch) => {
+          const r = deliveryOf(b);
+          return <span data-testid="delivery-batch">{money(r?.amount, CURRENCY_SHORT[delivery.currency])}{delivery.currency === 'RUB' ? null : <><br /><small className="ship-muted">{rub(r?.amount)}</small></>}</span>;
+        },
+      },
+      {
+        key: 'deliveryUnit', header: SHORT.deliveryUnit, align: 'right' as const,
+        render: (b: Batch) => {
+          const r = deliveryOf(b);
+          return <span data-testid="delivery-unit">{rub(r?.perUnit)}{delivery.currency === 'RUB' ? null : <><br /><small className="ship-muted">{money(r?.perUnit, CURRENCY_SHORT[delivery.currency])}</small></>}</span>;
+        },
+      },
+    ]),
     {
       key: 'declaration', header: 'Декларация', render: (b) => (
         <select
@@ -261,7 +334,14 @@ export function BatchesSection({ shipment, highlightId }: { shipment: Shipment; 
                 <td style={{ textAlign: 'right' }} data-testid="total-cbm">{formatQty(Math.round(sum('cbm') * 10000) / 10000)}</td>
                 <td style={{ textAlign: 'right' }} data-testid="total-weight">{formatQty(sum('weight'))}</td>
                 <td style={{ textAlign: 'right' }} data-testid="total-places">{formatQty(sum('places'))}</td>
-                <td colSpan={n - 5} />
+                <td />
+                {delivery.mode === 'none' ? null : (
+                  <>
+                    <td style={{ textAlign: 'right' }} data-testid="total-delivery">{money(delivery.total, CURRENCY_SHORT[delivery.currency])}{delivery.currency === 'RUB' ? null : <><br /><small className="ship-muted">{rub(delivery.total)}</small></>}</td>
+                    <td />
+                  </>
+                )}
+                <td colSpan={n - (delivery.mode === 'none' ? 6 : 8)} />
               </tr>
             </tfoot>
           </table>

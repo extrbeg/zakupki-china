@@ -34,7 +34,10 @@ describe('SHEETS', () => {
       'id', 'Заказ', 'Дата заказа', 'Подразделение', 'Плательщик', 'Заказчик', 'Название', 'ID задачи Битрикс24',
       'Дата расчёта', 'Все затраты внесены', 'Комментарий', 'Создан', 'Номер заказа',
     ]);
-    expect(sheet('batches').columns.map((c) => c.header)).toEqual(['id', 'shipmentId', 'lineId', 'Кол-во', 'CBM', 'Вес, кг', 'Мест', 'declarationId']);
+    expect(sheet('batches').columns.map((c) => c.header)).toEqual([
+      'id', 'shipmentId', 'lineId', 'Кол-во', 'CBM', 'Вес, кг', 'Мест', 'declarationId',
+      'Длина упаковки, см', 'Ширина упаковки, см', 'Высота упаковки, см', 'Вес упаковки, кг', 'В упаковке, ед.',
+    ]);
     expect(sheet('meta').columns.map((c) => c.header)).toEqual(['Ключ', 'Значение']);
     expect(sheet('log').columns.map((c) => c.header)).toEqual(['Время', 'Уровень', 'Сообщение', 'Подробности']);
     expect(sheet('costs').columns.map((c) => c.key)).toEqual([
@@ -48,8 +51,9 @@ describe('SHEETS', () => {
     expect(sheet('costs').columns.at(-1)).toMatchObject({ key: 'code', header: 'Номер затраты', type: 'string' });
     expect(sheet('shipments').columns.map((c) => c.key)).toEqual([
       'id', 'number', 'mode', 'carrierId', 'consolidationDate', 'sentDate', 'arrivalDate', 'vatRate', 'comment', 'typeId', 'containerNo',
+      'deliveryRate', 'deliveryCurrency', 'deliveryRateBasis', 'deliveryCost',
     ]);
-    expect(sheet('shipments').columns.at(-1)).toMatchObject({ header: 'Номер контейнера / накладной' });
+    expect(sheet('shipments').columns.find((c) => c.key === 'containerNo')).toMatchObject({ header: 'Номер контейнера / накладной' });
     expect(sheet('shipmentTypes').columns.map((c) => [c.key, c.header])).toEqual([['id', 'id'], ['name', 'Название'], ['basis', 'Делить доставку']]);
   });
 

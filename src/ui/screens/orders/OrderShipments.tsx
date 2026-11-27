@@ -119,7 +119,7 @@ export function OrderShipments({ order }: { order: Order }) {
                     {own.map((s) => (
                       <li key={s.cost.id}>
                         {s.cost.code ? `${s.cost.code} · ` : ''}{s.cost.costType}{s.cost.targetType === 'declaration' ? ' (декларация)' : ''}
-                        {s.cost.status === 'plan' ? ' · план' : ''} — {formatSharePct(s.pct)} ({formatMoney(s.rub)} ₽)
+                        {s.cost.status === 'plan' ? ' · план' : ''}{s.cost.id.startsWith('est:') ? ' по ставке поставки' : ''} — {formatSharePct(s.pct)} ({formatMoney(s.rub)} ₽)
                       </li>
                     ))}
                   </ul>

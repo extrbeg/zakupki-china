@@ -14,7 +14,8 @@ import { formatQty, formatQtyUnit, unitOf } from '../../format';
 import {
   fullQtys, newShipmentDraft, orderSearchText, planSendBatches, sendQtyErrors, sendableLines, type SendQtys, type SendRow,
 } from './sendLogic';
-import { proportionalDefaults } from './shipmentLogic';
+import { batchDefaults } from './shipmentLogic';
+import { linePack } from '../../../domain/packing';
 
 const NEW_SHIPMENT = '__new__';
 
@@ -48,7 +49,7 @@ function SendLinesTable({ rows, texts, errors, onChange }: {
         <tbody>
           {rows.map((r) => {
             const q = parseUserNumber(texts[r.line.id] ?? '');
-            const d = typeof q === 'number' && q > 0 ? proportionalDefaults(r.line, q) : {};
+            const d = typeof q === 'number' && q > 0 ? batchDefaults(r.line, q, linePack(r.line)) : {};
             const err = errors[r.line.id];
             const errId = `send-err-${r.line.id}`;
             return (

@@ -10,6 +10,8 @@
 //    Доля каждой затраты в каждой партии — `allocations` (по ним — доли затрат по заказам, src/domain/costShares.ts).
 // 4. Себестоимость партии = сумма долей; позиции — сумма партий; AV = итог / кол-во, AW = AV / Y.
 //    AD и AB позиции — по действующему AD: свой AD позиции, иначе AD поставщика в заказе (effectiveCoef).
+// 5. Поставка со ставкой или суммой доставки и без затраты «Доставка» в журнале получает плановую доставку по своему расчёту
+//    (`plannedDeliveryCost`, id `est:<поставка>`; делится по правилу ставки — CBM или вес). Затрата в журнале её заменяет.
 // Расчёт всегда по всему набору данных: выбор заказов на экране — только фильтр показа.
 // Внутри расчёта ничего не округляется.
 
@@ -19,6 +21,7 @@ import { pickRate, type RatePick } from '../rates';
 import { ruDate } from '../format';
 import { orderRef } from '../numbering';
 import { deliveryBasis } from '../shipmentTypes';
+import { plannedDeliveryCost, rateBasisOf } from '../delivery';
 import { costCategory } from './costTypes';
 import {
   COST_CATEGORIES, type BatchCost, type CostCategory, type CostRub, type CostWarning, type CostingResult,
@@ -222,7 +225,10 @@ export function computeCosting(ds: Dataset, today: ISODate): CostingResult {
     return { costId: c.id, rub: r ? amount * r.rate : null, rate: r };
   };
 
-  const costsRub: CostRub[] = ds.costs.map(toRub);
+  // затраты журнала + плановая доставка поставок по ставке (пока в журнале нет «Доставки»)
+  const costs: Cost[] = [...ds.costs, ...ds.shipments.map((sh) => plannedDeliveryCost(ds, sh, today)).filter((c): c is Cost => c !== null)];
+  const estimated = new Set(costs.filter((c) => !ds.costs.includes(c)).map((c) => c.id));
+  const costsRub: CostRub[] = costs.map(toRub);
   let unallocatedRub = 0;
 
   const emptyBase = (c: Cost, rub: number, why: string) => {
@@ -253,8 +259,8 @@ export function computeCosting(ds: Dataset, today: ISODate): CostingResult {
    * остаток делится между партиями с CBM по CBM; вес партии с CBM без веса — 1 CBM = 1000 кг (NO_WEIGHT).
    * Партия без CBM и без веса — вся поставка по стоимости. Остальное — вес → стоимость.
    */
-  const shipmentWeights = (sh: Shipment, accs: Acc[], cat: CostCategory): { item: Acc; w: number }[] => {
-    const container = cat === 'delivery' && deliveryBasis(ds, sh) === 'cbm';
+  const shipmentWeights = (sh: Shipment, accs: Acc[], cat: CostCategory, basis = deliveryBasis(ds, sh)): { item: Acc; w: number }[] => {
+    const container = cat === 'delivery' && basis === 'cbm';
     if (container) {
       const noCbm = accs.filter((a) => !pos(a.cbm));
       if (noCbm.length === 0) return accs.map((a) => ({ item: a, w: a.cbm! }));
@@ -323,7 +329,9 @@ export function computeCosting(ds: Dataset, today: ISODate): CostingResult {
       case 'shipment': {
         const sh = shipments.get(c.targetId);
         const accs = sh ? accsOfShipment(sh.id) : [];
-        if (!sh || accs.length === 0 || !spread(shipmentWeights(sh, accs, cat), rub, put)) emptyBase(c, rub, 'в поставке нет партий с базой распределения');
+        // плановая доставка по ставке делится по правилу ставки (за CBM / за кг)
+        const basis = sh && estimated.has(c.id) ? rateBasisOf(ds, sh) : undefined;
+        if (!sh || accs.length === 0 || !spread(shipmentWeights(sh, accs, cat, basis), rub, put)) emptyBase(c, rub, 'в поставке нет партий с базой распределения');
         return;
       }
       case 'declaration': {
@@ -353,7 +361,7 @@ export function computeCosting(ds: Dataset, today: ISODate): CostingResult {
   };
 
   // Затраты без курса.
-  ds.costs.forEach((c, i) => {
+  costs.forEach((c, i) => {
     if (costsRub[i].rub === null && num(c.amount)) {
       warn.add({
         code: 'NO_RATE',
@@ -365,8 +373,8 @@ export function computeCosting(ds: Dataset, today: ISODate): CostingResult {
 
   // Пошлина декларации должна быть разнесена раньше НДС: база НДС — тамож. стоимость + доля пошлины.
   const isDeclVat = (c: Cost) => c.targetType === 'declaration' && costCategory(c.costType) === 'vat';
-  ds.costs.forEach((c, i) => { const rub = costsRub[i].rub; if (rub !== null && !isDeclVat(c)) allocate(c, rub); });
-  ds.costs.forEach((c, i) => { const rub = costsRub[i].rub; if (rub !== null && isDeclVat(c)) allocate(c, rub); });
+  costs.forEach((c, i) => { const rub = costsRub[i].rub; if (rub !== null && !isDeclVat(c)) allocate(c, rub); });
+  costs.forEach((c, i) => { const rub = costsRub[i].rub; if (rub !== null && isDeclVat(c)) allocate(c, rub); });
 
   // Прогноз таможни декларации (R22.1) — только для показа: в себестоимость партий и planRub не входит,
   // иначе сумма партий разошлась бы с суммой затрат и удвоила бы пошлину/НДС, внесённые на другую привязку.

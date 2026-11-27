@@ -65,6 +65,14 @@ export const F = {
   cbm: 'CBM',
   weight: 'Вес, кг',
   places: 'Мест',
+  packLength: 'Длина упаковки, см',
+  packWidth: 'Ширина упаковки, см',
+  packHeight: 'Высота упаковки, см',
+  packWeight: 'Вес упаковки, кг',
+  unitsPerPack: 'В упаковке, ед.',
+  packCbm: 'CBM упаковки',
+  cbmTotal: 'CBM всего',
+  weightTotal: 'Вес всего, кг',
   // расчёт товара
   sum: 'Сумма в валюте',
   priceRub: 'Цена в ₽ за единицу',
@@ -85,6 +93,13 @@ export const F = {
   arrivalDate: 'Прибытие на СВХ',
   vatRate: 'НДС, %',
   basis: 'Делить доставку',
+  deliveryRate: 'Ставка доставки',
+  deliveryCurrency: 'Валюта доставки',
+  deliveryRateBasis: 'Ставка за',
+  deliveryCost: 'Стоимость доставки (вручную)',
+  deliveryTotal: 'Стоимость доставки',
+  deliveryBatch: 'Доставка на партию',
+  deliveryUnit: 'Доставка на единицу',
   // затрата
   costCode: 'Номер затраты',
   entryDate: 'Дата заполнения',
@@ -114,6 +129,9 @@ export const SHORT = {
   coefPlan: 'Расч. коэфф.',
   coefFact: 'Факт. коэфф.',
   deviation: 'Откл.',
+  pack: 'Упаковка',
+  deliveryBatch: 'Доставка, партия',
+  deliveryUnit: 'Доставка ₽/ед.',
 } as const;
 
 /** Пояснения расчёта — словами, без букв колонок. */

@@ -86,6 +86,8 @@ export const SHEETS: SheetDef[] = [
       { key: 'customerNameEn', header: 'Name EN (авто)', type: 'formula', formula: translate('customerName') },
       { key: 'techParamsEn', header: 'Tech EN (авто)', type: 'formula', formula: translate('techParams') },
       c('unit', F.unit),   // единица измерения; в конце — ensureSchema дописывает её в существующие таблицы
+      c('packLength', F.packLength, 'number'), c('packWidth', F.packWidth, 'number'), c('packHeight', F.packHeight, 'number'),
+      c('packWeight', F.packWeight, 'number'), c('unitsPerPack', F.unitsPerPack, 'number'),   // актуальная упаковка товара; в конце
     ],
   },
   // G29: тип поставки — справочник с правилом деления доставки ('cbm' | 'weight').
@@ -95,12 +97,16 @@ export const SHEETS: SheetDef[] = [
       id, cr('number', F.shipmentNumber, ['Поставка']), c('mode', 'Тип'), c('carrierId', 'Перевозчик'), c('consolidationDate', 'Отправка на консолидацию', 'date'),
       c('sentDate', 'Отправка в РФ', 'date'), c('arrivalDate', 'Прибытие на СВХ', 'date'), cr('vatRate', F.vatRate, ['НДС %'], 'number'), c('comment', 'Комментарий'),
       c('typeId', 'typeId'), c('containerNo', 'Номер контейнера / накладной'),   // G28/G29: в конце
+      c('deliveryRate', F.deliveryRate, 'number'), c('deliveryCurrency', F.deliveryCurrency), c('deliveryRateBasis', F.deliveryRateBasis),
+      c('deliveryCost', F.deliveryCost, 'number'),   // ставка и сумма доставки; в конце
     ],
   },
   {
     entity: 'batches', sheet: 'Партии', columns: [
       id, c('shipmentId', 'shipmentId'), c('lineId', 'lineId'), c('qty', 'Кол-во', 'number'), c('cbm', 'CBM', 'number'), c('weight', 'Вес, кг', 'number'),
       c('places', 'Мест', 'int'), c('declarationId', 'declarationId'),
+      c('packLength', F.packLength, 'number'), c('packWidth', F.packWidth, 'number'), c('packHeight', F.packHeight, 'number'),
+      c('packWeight', F.packWeight, 'number'), c('unitsPerPack', F.unitsPerPack, 'number'),   // упаковка партии (своя копия); в конце
     ],
   },
   { entity: 'declarations', sheet: 'Декларации', columns: [id, c('shipmentId', 'shipmentId'), c('number', 'Номер ДТ'), c('date', 'Дата', 'date'), c('comment', 'Комментарий')] },

@@ -76,6 +76,9 @@ export const FOREIGN_CURRENCIES: Exclude<Currency, 'RUB'>[] = ['USD', 'EUR', 'CN
 /** Подпись валюты; CNY в интерфейсе — «юань (RMB)». */
 export const CURRENCY_LABEL: Record<Currency, string> = { RUB: 'рубль (RUB)', CNY: 'юань (RMB)', USD: 'USD', EUR: 'EUR' };
 
+/** Валюта рядом с суммой: «500,00 ₽», «120,00 USD». */
+export const CURRENCY_SHORT: Record<Currency, string> = { RUB: '₽', CNY: 'CNY', USD: 'USD', EUR: 'EUR' };
+
 export const CURRENCY_OPTIONS = CURRENCIES.map((value) => ({ value, label: CURRENCY_LABEL[value] }));
 
 // ---------- типы доставки ----------

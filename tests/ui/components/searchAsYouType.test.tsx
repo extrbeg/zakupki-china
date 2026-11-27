@@ -101,10 +101,10 @@ describe('товар: подсказки из прошлых позиций', ()
     expect(field(/^Пошлина/).value).toBe('5');
     expect(field(/^Упаковка/).value).toBe('коробка');
     expect(field(/^Название у поставщика/).value).toBe('Yellow reflector');
-    expect(field(/^Вес/).value).toBe('2');          // 0,2 кг × 10 шт
-    expect(field(/^CBM/).value).toBe('0,02');
+    expect(field(/^Вес всего/).value).toBe('2');          // 0,2 кг × 10 шт
+    expect(field(/^CBM всего/).value).toBe('0,02');
     set(field(/^Кол-во/), '50');
-    expect(field(/^Вес/).value).toBe('10');
+    expect(field(/^Вес всего/).value).toBe('10');
     fireEvent.click(form.getByRole('button', { name: 'Сохранить позицию' }));
     await waitFor(async () => expect((await store.load()).lines.find((l) => l.id === 'ln2')).toMatchObject({
       customerName: 'Катафот желтый', hsCode: '9999', dutyRate: 5, weight: 10, qty: 50,
@@ -233,11 +233,11 @@ describe('дозапрос после ревью', () => {
     const form = within(screen.getByRole('form', { name: 'Позиция' }));
     const field = (label: RegExp) => form.getByLabelText(label) as HTMLInputElement;
     pickSuggestion(field(/^Название от заказчика/), /^Катафот желтый/, 'желт');
-    expect(field(/^Вес/).value).toBe('2');
+    expect(field(/^Вес всего/).value).toBe('2');
     set(field(/^Название от заказчика/), 'Другой товар');
     set(field(/^Кол-во/), '50');
-    expect(field(/^Вес/).value).toBe('2');
-    expect(field(/^CBM/).value).toBe('0,02');
+    expect(field(/^Вес всего/).value).toBe('2');
+    expect(field(/^CBM всего/).value).toBe('0,02');
   });
 
   it('полная форма, как и быстрый ввод: точно набранное название подставляет данные в пустые поля и подписывает «Из прошлой позиции»', async () => {
@@ -250,7 +250,7 @@ describe('дозапрос после ревью', () => {
     expect(field(/^Название от заказчика/).value).toBe(' катафот ЖЁЛТЫЙ');
     expect(field(/^HS-код/).value).toBe('8714109000');
     expect(field(/^Упаковка/).value).toBe('мешок');
-    expect(field(/^Вес/).value).toBe('2');
+    expect(field(/^Вес всего/).value).toBe('2');
     expect(form.getByText(/^Из прошлой позиции: HS-код/)).toBeTruthy();
   });
 });

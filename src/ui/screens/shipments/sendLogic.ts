@@ -7,7 +7,8 @@ import { nextShipmentCode, shipmentCodeYear } from '../../../domain/numbering';
 import { modeForType, TYPE_ID_BY_MODE } from '../../../domain/shipmentTypes';
 import { validateBatchQty } from '../../../domain/validation';
 import { cleanRecord } from '../../directories/records';
-import { defaultVatRate, proportionalDefaults, shippedQty } from './shipmentLogic';
+import { batchDefaults, defaultVatRate, shippedQty } from './shipmentLogic';
+import { linePack } from '../../../domain/packing';
 
 export interface SendRow {
   line: Line;
@@ -69,7 +70,8 @@ export function sendQtyErrors(ds: Pick<Dataset, 'lines' | 'batches'>, rows: Send
 /** Партии к записи: по позиции с кол-вом > 0; CBM, вес и места — доля позиции пропорционально количеству. */
 export function planSendBatches(_ds: Pick<Dataset, 'lines'>, shipmentId: string, rows: SendRow[], qtys: SendQtys): Batch[] {
   return toSend(rows, qtys).map(({ row, qty }) => cleanRecord<Batch>({
-    id: newId('bat'), shipmentId, lineId: row.line.id, qty, ...proportionalDefaults(row.line, qty),
+    // партия берёт актуальную упаковку товара своей копией; итоги — по ней, иначе доля позиции
+    id: newId('bat'), shipmentId, lineId: row.line.id, qty, ...linePack(row.line), ...batchDefaults(row.line, qty, linePack(row.line)),
   }));
 }
 

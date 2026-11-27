@@ -61,7 +61,7 @@ export function demoSeed(): Partial<Dataset> {
       { id: 'demo_so_4', orderId: 'demo_ord_3', seq: 1, supplierId: 'demo_sup_1', currency: 'CNY', coef: 1.5 },
     ],
     lines: [
-      { id: 'demo_ln_1', orderId: 'demo_ord_1', supplierOrderId: 'demo_so_1', seq: 1, customerName: 'Кран шаровой DN50 (демо)', qty: 720, unitPrice: 60, purchased: true, dutyRate: 5, cbm: 2.4, weight: 860, places: 24 },
+      { id: 'demo_ln_1', orderId: 'demo_ord_1', supplierOrderId: 'demo_so_1', seq: 1, customerName: 'Кран шаровой DN50 (демо)', qty: 720, unitPrice: 60, purchased: true, dutyRate: 5, cbm: 2.4, weight: 860, places: 24, packLength: 50, packWidth: 50, packHeight: 40, packWeight: 35.8, unitsPerPack: 30 },
       { id: 'demo_ln_2', orderId: 'demo_ord_1', supplierOrderId: 'demo_so_1', seq: 2, customerName: 'Кран шаровой DN25 (демо)', qty: 1000, unitPrice: 22.5, purchased: true, dutyRate: 5, cbm: 1.1, weight: 410, places: 11 },
       { id: 'demo_ln_3', orderId: 'demo_ord_2', supplierOrderId: 'demo_so_2', seq: 1, customerName: 'Кабель 3×2,5 (демо)', qty: 50, unitPrice: 180, purchased: true, dutyRate: 10, cbm: 3, weight: 1200, places: 50 },
       { id: 'demo_ln_4', orderId: 'demo_ord_2', supplierOrderId: 'demo_so_3', seq: 1, customerName: 'Фитинг (демо)', qty: 400, unitPrice: 8.4, purchased: true, dutyRate: 7.5, weight: 95, places: 4, coef: 1.6 },   // свой AD позиции — переопределение AD поставщика (1.5)
@@ -70,11 +70,11 @@ export function demoSeed(): Partial<Dataset> {
     // G29: типы поставки — как в новой таблице.
     shipmentTypes: DEFAULT_SHIPMENT_TYPES.map((t) => ({ ...t })),
     shipments: [
-      { id: 'demo_sh_1', number: 'П-2026-001', containerNo: 'Демо-контейнер 1', typeId: 'stp_sea', mode: 'sea_container', carrierId: 'demo_carrier_1', consolidationDate: '2026-10-05', sentDate: '2026-10-08', vatRate: 22 },
+      { id: 'demo_sh_1', number: 'П-2026-001', containerNo: 'Демо-контейнер 1', typeId: 'stp_sea', mode: 'sea_container', carrierId: 'demo_carrier_1', consolidationDate: '2026-10-05', sentDate: '2026-10-08', vatRate: 22, deliveryRate: 120, deliveryCurrency: 'USD', deliveryRateBasis: 'cbm' },
     ],
     declarations: [{ id: 'demo_decl_1', shipmentId: 'demo_sh_1', number: 'ДЕМО-0001', date: '2026-10-22' }],
     batches: [
-      { id: 'demo_b_1', shipmentId: 'demo_sh_1', lineId: 'demo_ln_1', qty: 720, cbm: 2.4, weight: 860, places: 24, declarationId: 'demo_decl_1' },
+      { id: 'demo_b_1', shipmentId: 'demo_sh_1', lineId: 'demo_ln_1', qty: 720, cbm: 2.4, weight: 860, places: 24, declarationId: 'demo_decl_1', packLength: 50, packWidth: 50, packHeight: 40, packWeight: 35.8, unitsPerPack: 30 },
       { id: 'demo_b_2', shipmentId: 'demo_sh_1', lineId: 'demo_ln_2', qty: 1000, cbm: 1.1, weight: 410, places: 11, declarationId: 'demo_decl_1' },
       { id: 'demo_b_3', shipmentId: 'demo_sh_1', lineId: 'demo_ln_3', qty: 30, cbm: 1.8, weight: 720, places: 30, declarationId: 'demo_decl_1' },
     ],

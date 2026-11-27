@@ -17,12 +17,16 @@ import { validateLine } from '../../../domain/validation';
 import { useData } from '../../DataContext';
 import { CheckboxField, ConfirmDelete, ErrorBanner, Field, FormGrid, ListSelectField, NumberField, TextField, isBadNumber } from '../../components';
 import { F } from '../../../domain/labels';
-import { formatCoef, formatMoney, unitOf } from '../../format';
+import { formatCoef, formatMoney, formatNumber, unitOf } from '../../format';
+import { PACK_KEYS, linePack, packCbm, packOf, packTotals } from '../../../domain/packing';
 import { compact, lineDeleteBlock, suggestionBasis, suggestionText, supplierOrderCode } from './orderLogic';
 import { ProductNameInput, fillNote, useProductHints } from './ProductNameInput';
 
-type NumKey = 'qty' | 'unitPrice' | 'dutyRate' | 'cbm' | 'weight' | 'places' | 'coef';
-const NUM_KEYS: NumKey[] = ['qty', 'unitPrice', 'dutyRate', 'cbm', 'weight', 'places', 'coef'];
+type NumKey = 'qty' | 'unitPrice' | 'dutyRate' | 'cbm' | 'weight' | 'places' | 'coef' | PackKey;
+type PackKey = (typeof PACK_KEYS)[number];
+const NUM_KEYS: NumKey[] = ['qty', 'unitPrice', 'dutyRate', 'cbm', 'weight', 'places', 'coef', ...PACK_KEYS];
+type TotalKey = 'cbm' | 'weight' | 'places';
+const TOTAL_KEYS: TotalKey[] = ['cbm', 'weight', 'places'];
 type TextKey = 'customerName' | 'techParams' | 'docName' | 'supplierName' | 'unit' | 'hsCode' | 'packaging' | 'packageSize' | 'comment';
 
 /** Числа — как отдаёт NumberField: пусто — undefined, не число — NaN. */
@@ -45,7 +49,7 @@ export function LineForm({ order, so, line, nextSeq, rate, onClose }: {
   const data = useData();
   const { ds, costing } = data;
   const [draft, setDraft] = useState<Draft>(() => ({
-    nums: Object.fromEntries(NUM_KEYS.map((k) => [k, line?.[k]])) as Record<NumKey, number | undefined>,
+    nums: { ...Object.fromEntries(NUM_KEYS.map((k) => [k, line?.[k]])), ...linePack(line) } as Record<NumKey, number | undefined>,
     texts: {
       customerName: line?.customerName ?? '', techParams: line?.techParams ?? '', docName: line?.docName ?? '', supplierName: line?.supplierName ?? '', unit: unitOf(line),
       hsCode: line?.hsCode ?? '', packaging: line?.packaging ?? '', packageSize: line?.packageSize ?? '', comment: line?.comment ?? '',
@@ -60,7 +64,13 @@ export function LineForm({ order, so, line, nextSeq, rate, onClose }: {
   /** Подсказка, из которой подставлены вес и CBM, и какие из них ещё не правили руками — их пересчитывает смена кол-ва. */
   const auto = useRef<{ hint: ProductHint; keys: Set<'weight' | 'cbm'> } | null>(null);
 
+  /** Итоги CBM, вес, места, вписанные руками: главнее расчёта по упаковке; стёрли — снова по упаковке. */
+  const [ownTotals, setOwnTotals] = useState<Record<TotalKey, boolean>>(() => {
+    const calc = packTotals(linePack(line), line?.qty);
+    return Object.fromEntries(TOTAL_KEYS.map((k) => [k, line?.[k] !== undefined && calc[k] !== line?.[k]])) as Record<TotalKey, boolean>;
+  });
   const setNum = (key: NumKey, v: number | undefined) => setDraft((d) => {
+    if (key === 'cbm' || key === 'weight' || key === 'places') setOwnTotals((o) => ({ ...o, [key]: v !== undefined }));
     const nums = { ...d.nums, [key]: v };
     if (key === 'weight' || key === 'cbm') auto.current?.keys.delete(key);
     if (key === 'qty' && auto.current) {
@@ -69,9 +79,15 @@ export function LineForm({ order, so, line, nextSeq, rate, onClose }: {
     }
     return { ...d, nums };
   });
-  const num = (key: NumKey, label: string, extra?: { hint?: string }) => (
-    <NumberField label={label} value={draft.nums[key]} error={errors[key]} hint={extra?.hint} onChange={(v) => setNum(key, v)} />
+  const num = (key: NumKey, label: string, extra?: { hint?: string; value?: number }) => (
+    <NumberField label={label} value={extra && 'value' in extra ? extra.value : draft.nums[key]} error={errors[key]} hint={extra?.hint} onChange={(v) => setNum(key, v)} />
   );
+  // итоги по упаковке на всё количество позиции
+  const okNum = (n: number | undefined) => (typeof n === 'number' && !Number.isNaN(n) ? n : undefined);
+  const pack = packOf(Object.fromEntries(PACK_KEYS.map((k) => [k, okNum(draft.nums[k])])));
+  const byPack = packTotals(pack, okNum(draft.nums.qty));
+  const totalShown = (k: TotalKey) => (ownTotals[k] ? draft.nums[k] : byPack[k] ?? draft.nums[k]);
+  const totalHint = (k: TotalKey) => (!ownTotals[k] && byPack[k] !== undefined ? 'посчитано по упаковке' : ownTotals[k] && byPack[k] !== undefined ? 'своё значение; сотрите — посчитается по упаковке' : undefined);
 
   /** Выбор товара из подсказки (или точно набранное название — `typed`): подставляет только пустые поля. */
   const pickHint = (hint: ProductHint, typed?: string) => setDraft((d) => {
@@ -121,7 +137,7 @@ export function LineForm({ order, so, line, nextSeq, rate, onClose }: {
       const record = compact<Line>({
         ...line,
         id: line?.id ?? newId('ln'), orderId: order.id, supplierOrderId: so.id, seq: line?.seq ?? nextSeq,
-        ...rest.texts, ...values, purchased: draft.purchased,
+        ...rest.texts, ...values, cbm: totalShown('cbm'), weight: totalShown('weight'), places: totalShown('places'), purchased: draft.purchased,
       } as Line);
       await data.save('lines', record);
       onClose();
@@ -164,9 +180,17 @@ export function LineForm({ order, so, line, nextSeq, rate, onClose }: {
         {num('dutyRate', F.dutyRate)}
         {text('packaging', F.packaging)}
         {text('packageSize', F.packageSize)}
-        {num('cbm', F.cbm)}
-        {num('weight', F.weight)}
-        {num('places', F.places)}
+        {num('packLength', F.packLength)}
+        {num('packWidth', F.packWidth)}
+        {num('packHeight', F.packHeight)}
+        {num('packWeight', F.packWeight, { hint: 'брутто, одной упаковки' })}
+        {num('unitsPerPack', `В упаковке, ${draft.texts.unit || unitOf(undefined)}`)}
+        <Field label={F.packCbm} hint="Д × Ш × В / 1 000 000">
+          {({ id }) => <span id={id} className="readonly-value" data-testid="pack-cbm">{formatNumber(packCbm(pack) ?? null, 4)}</span>}
+        </Field>
+        {num('cbm', F.cbmTotal, { value: totalShown('cbm'), hint: totalHint('cbm') })}
+        {num('weight', F.weightTotal, { value: totalShown('weight'), hint: totalHint('weight') })}
+        {num('places', F.places, { value: totalShown('places'), hint: totalHint('places') })}
         <div>
           {num('coef', F.coefPlan, {
             hint: so.coef === undefined ? 'свой у позиции; у поставщика не задан' : `свой у позиции; пусто — как у поставщика (${formatCoef(so.coef)})`,

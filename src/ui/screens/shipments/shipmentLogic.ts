@@ -4,6 +4,8 @@ import { newId } from '../../../domain/ids';
 import type { Batch, Cost, Dataset, Declaration, Line, Order, Shipment } from '../../../domain/model';
 import { compareOrders, orderLabel, orderRef } from '../../../domain/numbering';
 import { formatMoney, formatQty, unitOf } from '../../format';
+import { hasPack, linePack, packOf, packText, packTotals, samePack, type Pack } from '../../../domain/packing';
+import { searchKey } from '../../../domain/search';
 
 export const DEFAULT_VAT = 22;
 
@@ -72,6 +74,40 @@ export function proportionalDefaults(line: Line | undefined, qty: number | undef
   if (line.weight !== undefined && line.weight > 0) out.weight = round(line.weight * k, 3);
   if (line.places !== undefined && line.places > 0) out.places = Math.max(1, Math.round(line.places * k));
   return out;
+}
+
+/** CBM, вес и места партии: по упаковке (места — вверх до целой упаковки); чего упаковка не даёт — доля позиции по количеству. */
+export function batchDefaults(line: Line | undefined, qty: number | undefined, pack: Pack): Defaults {
+  const byPack = packTotals(pack, qty);
+  const prop = proportionalDefaults(line, qty);
+  return { cbm: byPack.cbm ?? prop.cbm, weight: byPack.weight ?? prop.weight, places: byPack.places ?? prop.places };
+}
+
+/** Прежняя упаковка товара в других поставках — справка в форме партии (подставить можно, история не меняется). */
+export interface PackHint { key: string; pack: Pack; text: string; where: string }
+export function packHistory(ds: Pick<Dataset, 'lines' | 'batches' | 'shipments'>, line: Line | undefined, current: Pack, excludeBatchId?: string): PackHint[] {
+  if (!line) return [];
+  const name = searchKey(line.customerName || line.docName || line.supplierName || '');
+  const sameProduct = (l: Line) => l.id === line.id || (name !== '' && searchKey(l.customerName || l.docName || l.supplierName || '') === name);
+  const lines = new Map(ds.lines.filter(sameProduct).map((l) => [l.id, l]));
+  const seen = new Set<string>([packText(current)]);
+  const out: PackHint[] = [];
+  for (const b of ds.batches) {
+    if (b.id === excludeBatchId || !lines.has(b.lineId) || !hasPack(b)) continue;
+    const pack = packOf(b);
+    const text = packText(pack, unitOf(lines.get(b.lineId)));
+    if (!text || seen.has(packText(pack))) continue;
+    seen.add(packText(pack));
+    out.push({ key: b.id, pack, text, where: `поставка ${ds.shipments.find((s) => s.id === b.shipmentId)?.number ?? '?'}` });
+  }
+  return out;
+}
+
+/** Товар с новой актуальной упаковкой из поставки: упаковка и итоги на всё кол-во по ней. Та же упаковка — null. */
+export function lineWithPack(line: Line, pack: Pack): Line | null {
+  if (!hasPack(pack) || samePack(linePack(line), pack)) return null;
+  const t = packTotals(pack, line.qty);
+  return { ...line, ...pack, ...(t.cbm !== undefined ? { cbm: t.cbm } : {}), ...(t.weight !== undefined ? { weight: t.weight } : {}), ...(t.places !== undefined ? { places: t.places } : {}) };
 }
 
 /** Поставщик партии — через позицию и «поставщика в заказе». */

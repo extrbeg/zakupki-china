@@ -116,8 +116,8 @@ describe('партии', () => {
     expect((await store.load()).batches).toHaveLength(0);
 
     typeInto(/^Кол-во в партии/, '600');
-    expect((screen.getByLabelText('CBM') as HTMLInputElement).value).toBe('6');
-    expect((screen.getByLabelText('Вес, кг') as HTMLInputElement).value).toBe('300');
+    expect((screen.getByLabelText('CBM всего') as HTMLInputElement).value).toBe('6');
+    expect((screen.getByLabelText('Вес всего, кг') as HTMLInputElement).value).toBe('300');
     fireEvent.click(screen.getByRole('button', { name: 'Добавить партию' }));
     await waitFor(async () => expect((await store.load()).batches).toHaveLength(1));
     expect((await store.load()).batches[0]).toMatchObject({ shipmentId: 'sh1', lineId: 'l1', qty: 600, cbm: 6, weight: 300, places: 12 });
@@ -390,5 +390,87 @@ describe('что едет (G32)', () => {
     await waitFor(async () => expect((await store.load()).batches).toHaveLength(2));
     expect((await store.load()).batches.find((b) => b.id !== 'b0')).toMatchObject({ shipmentId: 'sh1', lineId: 'l1', qty: 500, cbm: 5, weight: 250, places: 10 });
     expect(await screen.findByRole('status')).toBeTruthy();
+  });
+});
+
+describe('упаковка партии (своя копия, актуальная — в заказе)', () => {
+  const num = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+  it('в заказе упаковки нет — вводится в поставке: итоги считаются сами, партия и товар заказа получают упаковку', async () => {
+    const { store } = renderAt('/shipments/sh1', { ...baseSeed, shipments: [shipment('sh1', 'К-1')] });
+    await screen.findByRole('button', { name: 'Добавить партию' });
+    pickByValue(screen.getByLabelText(/^Позиция/), 'l2');
+    expect(screen.getByText(/В заказе упаковки этого товара нет/)).toBeTruthy();
+    typeInto(/^Кол-во в партии/, '95');
+    typeInto('Длина упаковки, см', '60');
+    typeInto('Ширина упаковки, см', '40');
+    typeInto('Высота упаковки, см', '50');
+    typeInto(/^Вес упаковки/, '12,5');
+    typeInto(/^В упаковке/, '10');
+    expect(screen.getByTestId('pack-cbm').textContent).toBe('0,1200');
+    expect(num('Мест')).toBe('10');
+    expect(num('CBM всего')).toBe('1,2');
+    expect(num('Вес всего, кг')).toBe('125');
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить партию' }));
+    await waitFor(async () => expect((await store.load()).batches).toHaveLength(1));
+    const ds = await store.load();
+    expect(ds.batches[0]).toMatchObject({ lineId: 'l2', qty: 95, places: 10, cbm: 1.2, weight: 125, packLength: 60, packWidth: 40, packHeight: 50, packWeight: 12.5, unitsPerPack: 10 });
+    // товар заказа: упаковка актуальная, итоги — на всё его кол-во (100 → 10 мест)
+    expect(ds.lines.find((l) => l.id === 'l2')).toMatchObject({ packLength: 60, unitsPerPack: 10, places: 10, cbm: 1.2, weight: 125 });
+  });
+
+  it('новая партия берёт актуальную упаковку товара; прежняя упаковка из другой поставки — справка с «Подставить», старая партия не меняется', async () => {
+    const seed = {
+      ...baseSeed,
+      lines: baseSeed.lines!.map((l) => (l.id === 'l1' ? { ...l, packLength: 60, packWidth: 40, packHeight: 50, packWeight: 25, unitsPerPack: 50 } : l)),
+      shipments: [shipment('sh0', 'К-0'), shipment('sh1', 'К-1')],
+      batches: [{ id: 'b_old', shipmentId: 'sh0', lineId: 'l1', qty: 100, packLength: 50, packWidth: 50, packHeight: 50, packWeight: 20, unitsPerPack: 40, places: 3, cbm: 0.375, weight: 60 }],
+    };
+    const { store } = renderAt('/shipments/sh1', seed);
+    await screen.findByRole('button', { name: 'Добавить партию' });
+    pickByValue(screen.getByLabelText(/^Позиция/), 'l1');
+    expect(num('Длина упаковки, см')).toBe('60');
+    const history = screen.getByLabelText('Прежняя упаковка');
+    expect(within(history).getByText(/50×50×50 см · 20 кг · 40 шт\/уп\. — поставка К-0/)).toBeTruthy();
+    fireEvent.click(within(history).getByRole('button', { name: 'Подставить' }));
+    expect(num('Длина упаковки, см')).toBe('50');
+    typeInto(/^Кол-во в партии/, '100');
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить партию' }));
+    await waitFor(async () => expect((await store.load()).batches).toHaveLength(2));
+    const ds = await store.load();
+    expect(ds.batches.find((b) => b.shipmentId === 'sh1')).toMatchObject({ packLength: 50, unitsPerPack: 40, places: 3 });
+    expect(ds.batches.find((b) => b.id === 'b_old')).toMatchObject({ packLength: 50, cbm: 0.375 });
+    expect(ds.lines.find((l) => l.id === 'l1')).toMatchObject({ packLength: 50, unitsPerPack: 40 });
+  });
+});
+
+describe('доставка поставки по ставке', () => {
+  it('ставка за CBM: итог в карточке, доставка на партию и на единицу в «Что едет»; без «Доставки» в журнале — в себестоимости как план', async () => {
+    const seed = {
+      ...baseSeed,
+      shipments: [shipment('sh1', 'К-1', { deliveryRate: 100, deliveryCurrency: 'RUB', deliveryRateBasis: 'cbm' })],
+      batches: [{ id: 'b1', shipmentId: 'sh1', lineId: 'l1', qty: 500, cbm: 5, weight: 250 }],
+    };
+    renderAt('/shipments/sh1', seed);
+    const summary = await screen.findByTestId('delivery-summary');
+    expect(summary.textContent).toMatch(/5,000 CBM × 100,00 ₽ = 500,00 ₽/);
+    expect(summary.textContent).toMatch(/себестоимость берёт этот расчёт плановой доставкой/);
+    expect(squash(screen.getByTestId('delivery-batch').textContent)).toMatch(/^500,00₽/);
+    expect(squash(screen.getByTestId('delivery-unit').textContent)).toMatch(/^1,00₽/);
+  });
+
+  it('сумма вручную вводится в карточке и главнее ставки', async () => {
+    const seed = {
+      ...baseSeed,
+      shipments: [shipment('sh1', 'К-1', { deliveryRate: 100, deliveryCurrency: 'RUB' })],
+      batches: [{ id: 'b1', shipmentId: 'sh1', lineId: 'l1', qty: 500, cbm: 5, weight: 250 }],
+    };
+    const { store } = renderAt('/shipments/sh1', seed);
+    await screen.findByTestId('delivery-summary');
+    typeInto(/^Стоимость доставки \(вручную\)/, '800');
+    expect(screen.getByTestId('delivery-summary').textContent).toMatch(/800,00 ₽ \(вручную; на 5,000 CBM\)/);
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить поставку' }));
+    await waitFor(async () => expect((await store.load()).shipments[0].deliveryCost).toBe(800));
+    await waitFor(() => expect(squash(screen.getByTestId('delivery-unit').textContent)).toMatch(/^1,60₽/));
   });
 });

@@ -36,3 +36,9 @@
 .table.ship-what .ship-select { min-width: 0; width: 7rem; min-height: 30px; padding: 3px 6px; }
 .table.ship-what .btn--small { padding: 1px 6px; }
 .ship-row-actions { display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px; }
+
+/* упаковка партии и прежняя упаковка (справка) */
+.ship-pack { white-space: nowrap; font-size: 0.9rem; }
+.ship-pack-history { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 8px 0; font-size: 0.92rem; }
+.ship-pack-history__item { display: inline-flex; gap: 6px; align-items: center; }
+.ship-delivery-total { margin: 8px 0 0; font-variant-numeric: tabular-nums; }

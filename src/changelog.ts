@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.1',
+    date: '2026-12-17',
+    added: [
+      'Приложение выложено под лицензией MIT; в описании на GitHub — что умеет приложение, как развернуть свою копию и отказ от ответственности.',
+    ],
+    fixed: [],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-17',
     added: [

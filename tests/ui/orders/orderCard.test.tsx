@@ -250,7 +250,7 @@ describe('позиции', () => {
       qty: 4, unitPrice: 2.5, purchased: true, hsCode: '8481', dutyRate: 5, packaging: 'ящик', packageSize: '10x10x10',
       cbm: 0.5, weight: 12, places: 3, coef: 1.6, comment: 'ок',
     });
-    const row = (await screen.findByText('Новая позиция')).closest('tr') as HTMLElement;
+    const row = (await within(screen.getByRole('table', { name: 'Товары 12-1' })).findByText('Новая позиция')).closest('tr') as HTMLElement;
     expect([cell(row, 'X'), cell(row, 'Y'), cell(row, 'Z'), cell(row, 'AB')]).toEqual(['10,00', '25,00', '100,00', '40,00']);
   });
 
@@ -408,7 +408,7 @@ describe('единица измерения товара', () => {
     expect(within(form).getByText(/за 1 м$/)).toBeTruthy();
     fireEvent.click(within(form).getByRole('button', { name: 'Сохранить позицию' }));
     await waitFor(async () => expect((await store.load()).lines.find((l) => l.id === 'ln1')?.unit).toBe('м'));
-    expect(await screen.findByText('1000 м')).toBeTruthy();
+    expect(await within(screen.getByRole('table', { name: 'Товары 12-1' })).findByText('1000 м')).toBeTruthy();
     // строка быстрого ввода: единица выбирается рядом с кол-вом и сохраняется у нового товара
     const table = screen.getByRole('table', { name: 'Товары 12-1' });
     fireEvent.change(within(table).getByLabelText('Товар новой позиции'), { target: { value: 'Кабель' } });

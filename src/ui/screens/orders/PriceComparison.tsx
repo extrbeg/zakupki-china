@@ -99,7 +99,7 @@ export function PriceComparison({ order }: { order: Order }) {
               <tr><th scope="row" className="cmp-table__product muted">Товаров пока нет</th>{matrix.columns.map((c) => <td key={c.so.id} />)}</tr>
             ) : matrix.rows.map((row) => (
               <tr key={row.key}>
-                <th scope="row" className="cmp-table__product">{row.title}</th>
+                <th scope="row" className="cmp-table__product">{row.title}{Object.keys(row.cells).length === 0 ? <small className="small-note">нет предложений</small> : null}</th>
                 {matrix.columns.map((col) => {
                   const offers = row.cells[col.so.id] ?? [];
                   const on = offers.some((o) => o.selected);

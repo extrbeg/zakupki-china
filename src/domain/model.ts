@@ -26,7 +26,9 @@ export interface Carrier { id: string; name: string; type?: string; specializati
  */
 export interface Order { id: string; number: number; code?: string; date: ISODate; department?: string; payer?: string; customer?: string; title?: string; bitrixTaskId?: string; calcDate?: ISODate; costsComplete: boolean; comment?: string; createdAt?: string }
 export interface SupplierOrder { id: string; orderId: string; seq: number; supplierId: string; bitrixTaskId?: string; currency: Currency; calcDate?: ISODate; calcRate?: number; paymentTerms?: string; plannedMode?: ShipmentMode; launchDate?: ISODate; productionDays?: number; actualReadyDate?: ISODate; comment?: string; coef?: number /* расчётный коэффициент поставщика; позиции без своего берут его */; plannedTypeId?: string /* тип поставки из «Типов поставки»; plannedMode — прежний */ }
-export interface Line { id: string; orderId: string; supplierOrderId: string; seq: number; customerName?: string; techParams?: string; docName?: string; supplierName?: string; qty: number; unit?: string /* единица измерения; пусто — «шт» */; unitPrice: number; purchased: boolean; hsCode?: string; dutyRate?: number; packaging?: string; packageSize?: string; cbm?: number; weight?: number; places?: number; packLength?: number; packWidth?: number; packHeight?: number /* см */; packWeight?: number /* кг брутто */; unitsPerPack?: number /* актуальная упаковка товара */; coef?: number /* свой AD — переопределение AD поставщика */; comment?: string; customerNameEn?: string; techParamsEn?: string /* только чтение: формула GOOGLETRANSLATE в листе */ }
+/** Товар заказа: что нужно закупить. Строки поставщиков ссылаются на него (`Line.orderItemId`); название, параметры и единица — общие. */
+export interface OrderItem { id: string; orderId: string; seq: number; customerName?: string; techParams?: string; qty?: number; unit?: string; comment?: string }
+export interface Line { id: string; orderId: string; supplierOrderId: string; orderItemId?: string; seq: number; customerName?: string; techParams?: string; docName?: string; supplierName?: string; qty: number; unit?: string /* единица измерения; пусто — «шт» */; unitPrice: number; purchased: boolean; hsCode?: string; dutyRate?: number; packaging?: string; packageSize?: string; cbm?: number; weight?: number; places?: number; packLength?: number; packWidth?: number; packHeight?: number /* см */; packWeight?: number /* кг брутто */; unitsPerPack?: number /* актуальная упаковка товара */; coef?: number /* свой AD — переопределение AD поставщика */; comment?: string; customerNameEn?: string; techParamsEn?: string /* только чтение: формула GOOGLETRANSLATE в листе */ }
 /** Как делить доставку поставки: по объёму (CBM) или по весу (G29). */
 export type ShipmentBasis = 'cbm' | 'weight';
 /** Тип поставки — справочник «Типы поставки» со своим правилом деления доставки. */
@@ -44,7 +46,7 @@ export interface Cost { id: string; code?: string; entryDate: ISODate; paymentDa
 
 export interface Dataset {
   rates: Rate[]; lists: ListItem[]; countries: Country[]; provinces: Province[]; cities: City[]; suppliers: Supplier[]; agents: PaymentAgent[]; carriers: Carrier[];
-  orders: Order[]; supplierOrders: SupplierOrder[]; lines: Line[]; shipmentTypes: ShipmentType[]; shipments: Shipment[]; batches: Batch[]; declarations: Declaration[]; costs: Cost[];
+  orders: Order[]; orderItems: OrderItem[]; supplierOrders: SupplierOrder[]; lines: Line[]; shipmentTypes: ShipmentType[]; shipments: Shipment[]; batches: Batch[]; declarations: Declaration[]; costs: Cost[];
   settings: Record<string, string>;   // лист «Настройки»: ratesSourceUrl, bitrixPortalUrl, vatRateDefault
   meta: Record<string, string>;       // лист «_meta»: schemaVersion, scriptId, appVersion, geoVersion
 }
@@ -53,14 +55,14 @@ export type EntityName = Exclude<keyof Dataset, 'settings' | 'meta'>;
 /** Все сущности-массивы набора в порядке листов. */
 export const ENTITY_NAMES: readonly EntityName[] = [
   'rates', 'lists', 'countries', 'provinces', 'cities', 'suppliers', 'agents', 'carriers',
-  'orders', 'supplierOrders', 'lines', 'shipmentTypes', 'shipments', 'batches', 'declarations', 'costs',
+  'orders', 'orderItems', 'supplierOrders', 'lines', 'shipmentTypes', 'shipments', 'batches', 'declarations', 'costs',
 ];
 
 /** Пустой набор данных. */
 export function emptyDataset(): Dataset {
   return {
     rates: [], lists: [], countries: [], provinces: [], cities: [], suppliers: [], agents: [], carriers: [],
-    orders: [], supplierOrders: [], lines: [], shipmentTypes: [], shipments: [], batches: [], declarations: [], costs: [],
+    orders: [], orderItems: [], supplierOrders: [], lines: [], shipmentTypes: [], shipments: [], batches: [], declarations: [], costs: [],
     settings: {}, meta: {},
   };
 }

@@ -1,4 +1,5 @@
-// «Сравнение цен» (истории 78–80): товары заказа строками, поставщики колонками. Товар — позиции с одним «названием
+// «Сравнение цен» (истории 78–80): товары заказа строками, поставщики колонками. Строка — товар заказа (все его строки
+// поставщиков, `orderItemId`), товар без предложений — пустая строка; строка поставщика без товара заказа — по «названию
 // от заказчика» без учёта регистра и крайних пробелов; позиция без названия — своя строка. В ячейке — предложения
 // поставщика по товару (обычно одно; две позиции с одним названием — обе). Прогноз ₽/шт — по действующему AD.
 // Итоги: по каждому поставщику — по выбранным («В работу») и по всем предложениям; заказа — только по выбранным,
@@ -8,6 +9,7 @@ import { calcRateFor, lineFigures } from '../../../domain/lineFigures';
 import type { Currency, Dataset, ISODate, Line, Order, SupplierOrder } from '../../../domain/model';
 import type { RatePick } from '../../../domain/rates';
 import { EMPTY } from '../../format';
+import { itemsOfOrder } from '../../../domain/orderItems';
 import { supplierLines } from './linesLogic';
 import { supplierOrderCode } from './orderLogic';
 
@@ -23,7 +25,7 @@ export interface Offer {
 }
 
 export interface CompareColumn { so: SupplierOrder; code: string; supplierName?: string; rate: RatePick | null }
-export interface CompareRow { key: string; title: string; /** soId → предложения; нет ключа — пустая ячейка. */ cells: Record<string, Offer[]> }
+export interface CompareRow { key: string; title: string; /** Товар заказа строки (если есть). */ itemId?: string; /** soId → предложения; нет ключа — пустая ячейка. */ cells: Record<string, Offer[]> }
 export interface OfferTotals { count: number; X: number; Z: number; forecast: number }
 export interface CompareMatrix {
   columns: CompareColumn[];
@@ -35,8 +37,9 @@ export interface CompareMatrix {
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** Ключ товара: название без регистра и крайних пробелов; без названия — своя строка на позицию. */
-export function productKey(line: Pick<Line, 'id' | 'customerName'>): string {
+/** Ключ товара: товар заказа; без него — название без регистра и крайних пробелов; без названия — своя строка на позицию. */
+export function productKey(line: Pick<Line, 'id' | 'customerName' | 'orderItemId'>): string {
+  if (line.orderItemId) return `item:${line.orderItemId}`;
   const name = (line.customerName ?? '').trim().toLocaleLowerCase('ru');
   return name === '' ? `line:${line.id}` : `name:${name}`;
 }
@@ -58,6 +61,10 @@ export function buildCompareMatrix(
     rate: calcRateFor(ds, order, so, today),
   }));
   const rows = new Map<string, CompareRow>();
+  // товары заказа — строками по порядку, в том числе без предложений
+  for (const item of itemsOfOrder(ds, order.id)) {
+    rows.set(`item:${item.id}`, { key: `item:${item.id}`, itemId: item.id, title: item.customerName?.trim() || `${EMPTY} (товар ${item.seq})`, cells: {} });
+  }
   const totals: CompareMatrix['totals'] = {};
   const orderTotals: CompareMatrix['order'] = { sumByCurrency: {}, Z: 0, forecast: 0 };
 

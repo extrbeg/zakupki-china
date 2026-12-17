@@ -108,3 +108,27 @@ describe('сбой разового проставления (G33)', () => {
     expect((await readMeta(fake, 'sp_fail')).codesVersion).toBe(CODES_VERSION);
   });
 });
+
+describe('разовая сборка «Товаров заказа» при входе', () => {
+  it('позиции старой таблицы без товара заказа: одинаковые названия заказа — один товар, позиции получают orderItemId; второй вход не задваивает', async () => {
+    const fake = new FakeSheetsApi();
+    fake.seed('sp_items', {
+      'Заказы': [['id', 'Заказ', 'Дата заказа'], ['o32', 32, 46082]],
+      'Позиции': [
+        ['id', 'orderId', 'supplierOrderId', '№ позиции', 'Название от заказчика', 'Кол-во', 'Цена в валюте'],
+        ['l1', 'o32', 'so1', 1, 'Кран DN50', 100, 5],
+        ['l2', 'o32', 'so2', 1, 'кран dn50', 120, 6],
+        ['l3', 'o32', 'so1', 2, 'Фланец', 10, 1],
+      ],
+    });
+    setBinding(EMAIL, 'sp_items');
+    await restoreBinding(fake, EMAIL, deps());
+    const ds = await new SheetsStore(fake, 'sp_items').load();
+    expect(ds.orderItems.map((i) => [i.seq, i.customerName, i.qty])).toEqual([[1, 'Кран DN50', 120], [2, 'Фланец', 10]]);
+    const itemOf = (id: string) => ds.lines.find((l) => l.id === id)?.orderItemId;
+    expect(itemOf('l1')).toBe(itemOf('l2'));
+    expect(itemOf('l3')).toBe(ds.orderItems[1].id);
+    await restoreBinding(fake, EMAIL, deps());
+    expect((await new SheetsStore(fake, 'sp_items').load()).orderItems).toHaveLength(2);
+  });
+});

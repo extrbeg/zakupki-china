@@ -1,4 +1,4 @@
-// Экран «Заказ» (маршрут /orders/:id; id = new — создание): шапка, итоги, вкладки «Поставщики и товары» (блоки поставщиков
+// Экран «Заказ» (маршрут /orders/:id; id = new — создание): шапка, товары заказа, итоги, вкладки «Поставщики и товары» (блоки поставщиков
 // с позициями) и «Сравнение цен» (?tab=compare — товары × поставщики, выбор «В работу»), поставки заказа, лента платежей.
 
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useData } from '../../DataContext';
 import { EmptyState } from '../../components';
 import { OrderHeader } from './OrderHeader';
+import { OrderItemsSection } from './OrderItemsSection';
 import { OrderShipments } from './OrderShipments';
 import { OrderTotals } from './OrderTotals';
 import { PaymentFeed } from './PaymentFeed';
@@ -57,6 +58,7 @@ export default function OrderScreen() {
       <p className="small"><Link to="/">← К списку заказов</Link></p>
       {title}
       <OrderHeader key={order.id} order={order} />
+      <OrderItemsSection order={order} />
       <PurchasedProvider key={`purchased-${order.id}`}>
         <OrderTotals order={order} />
         <div className="order-tabs" role="tablist" aria-label="Разделы заказа">

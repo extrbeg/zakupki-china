@@ -66,6 +66,13 @@ export const SHEETS: SheetDef[] = [
       c('code', 'Номер заказа'),   // G33: «З-ГГГГ-NNN»; в конце — ensureSchema дописывает её в существующие таблицы
     ],
   },
+  // товары заказа: что нужно закупить; строки поставщиков («Позиции») ссылаются на них колонкой orderItemId
+  {
+    entity: 'orderItems', sheet: 'Товары заказа', columns: [
+      id, c('orderId', 'orderId'), c('seq', '№ товара', 'int'), c('customerName', F.customerName), c('techParams', F.techParams),
+      c('qty', F.qty, 'number'), c('unit', F.unit), c('comment', F.comment),
+    ],
+  },
   {
     entity: 'supplierOrders', sheet: 'Поставщики в заказе', columns: [
       id, c('orderId', 'orderId'), c('seq', '№ поставщика', 'int'), c('supplierId', 'supplierId'), cr('bitrixTaskId', F.bitrixTaskId, ['ID задачи Битрикс']),
@@ -88,6 +95,7 @@ export const SHEETS: SheetDef[] = [
       c('unit', F.unit),   // единица измерения; в конце — ensureSchema дописывает её в существующие таблицы
       c('packLength', F.packLength, 'number'), c('packWidth', F.packWidth, 'number'), c('packHeight', F.packHeight, 'number'),
       c('packWeight', F.packWeight, 'number'), c('unitsPerPack', F.unitsPerPack, 'number'),   // актуальная упаковка товара; в конце
+      c('orderItemId', 'orderItemId'),   // товар заказа; в конце
     ],
   },
   // G29: тип поставки — справочник с правилом деления доставки ('cbm' | 'weight').

@@ -8,5 +8,5 @@ export const DEMO_STORAGE_KEY = 'zk:demo';
 
 /** Хранилище демо-режима: данные только в этом браузере, при первом открытии — синтетический набор. */
 export function createDemoStore(): LocalStore {
-  return new LocalStore(DEMO_STORAGE_KEY, demoSeed());
+  return new LocalStore(DEMO_STORAGE_KEY, demoSeed(), { linkOrderItems: true });
 }

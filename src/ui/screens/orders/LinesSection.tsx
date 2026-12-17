@@ -10,6 +10,7 @@ import { parseUserNumber } from '../../components';
 import { EMPTY, formatCoef, formatMoney, formatNumber, formatPct, formatQty, formatQtyUnit, unitOf } from '../../format';
 import { F, SHORT, TIP } from '../../../domain/labels';
 import { adTip, awTip } from './coefLabels';
+import { AddOrderItems } from './AddOrderItems';
 import { LineForm } from './LineForm';
 import type { LineRow } from './linesLogic';
 import { PastePanel } from './PastePanel';
@@ -47,6 +48,7 @@ export function LinesSection({ order, so, code, rate, rows }: {
   const { toggle } = usePurchased();
   const [editing, setEditing] = useState<string | null>(null);
   const [pasting, setPasting] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const nextSeq = rows.reduce((m, r) => Math.max(m, r.line.seq), 0) + 1;
 
   const row = (r: LineRow) => {
@@ -124,7 +126,7 @@ export function LinesSection({ order, so, code, rate, rows }: {
           </thead>
           <tbody>
             {rows.length === 0 ? (
-              <tr><td colSpan={LINE_COLUMN_COUNT} className="muted">Товаров пока нет — впишите первый в строку ниже или вставьте список из Excel.</td></tr>
+              <tr><td colSpan={LINE_COLUMN_COUNT} className="muted">Товаров пока нет — нажмите «Добавить товары заказа», впишите товар в строку ниже или вставьте список из Excel.</td></tr>
             ) : rows.map(row)}
           </tbody>
           <tfoot>
@@ -132,8 +134,10 @@ export function LinesSection({ order, so, code, rate, rows }: {
           </tfoot>
         </table>
       </div>
+      {picking ? <AddOrderItems order={order} so={so} nextSeq={nextSeq} onClose={() => setPicking(false)} /> : null}
       {pasting === null ? (
         <div className="so-lines__actions">
+          {picking ? null : <button type="button" className="btn btn--small btn--primary" onClick={() => setPicking(true)}>Добавить товары заказа</button>}
           <button type="button" className="btn btn--small" onClick={() => setPasting('')}>Вставить из Excel</button>
           <span className="small muted">Enter в строке ввода сохраняет товар; полная форма — «Подробнее» у строки.</span>
         </div>

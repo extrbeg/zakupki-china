@@ -2,6 +2,7 @@
 
 import type { Dataset, EntityName } from '../domain/model';
 import { ENTITY_NAMES, emptyDataset } from '../domain/model';
+import { withOrderItems } from '../domain/orderItems';
 import type { ReportRow, ReportSheet, Store } from './types';
 import { StoreError } from './types';
 
@@ -41,14 +42,22 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 export class LocalStore implements Store {
   readonly kind = 'local' as const;
   private readonly key: string;
+  private readonly linkOrderItems: boolean;
 
-  constructor(storageKey: string, seed?: Partial<Dataset>) {
+  /** linkOrderItems — при загрузке разово привязать строки поставщиков к товарам заказа (демо с данными до «Товаров заказа»). */
+  constructor(storageKey: string, seed?: Partial<Dataset>, options: { linkOrderItems?: boolean } = {}) {
     this.key = storageKey;
+    this.linkOrderItems = options.linkOrderItems ?? false;
     if (this.readDataset() === null) this.writeDataset(normalize(seed ? clone(seed) : undefined));
   }
 
   async load(): Promise<Dataset> {
-    return clone(this.current());
+    // разовая привязка строк поставщиков к товарам заказа (данные до появления «Товаров заказа»)
+    const ds = this.current();
+    if (!this.linkOrderItems) return clone(ds);
+    const linked = withOrderItems(ds);
+    if (linked !== ds) this.writeDataset(linked);
+    return clone(linked);
   }
 
   async insert<E extends EntityName>(entity: E, record: Dataset[E][number]): Promise<void> {

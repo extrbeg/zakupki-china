@@ -125,7 +125,12 @@ export function OrderHeader({ order }: { order?: Order }) {
               <span className="ui-card__spacer" />
               <ConfirmDelete
                 label="Удалить заказ" blockReason={orderDeleteBlock(ds, order.id)}
-                onDelete={async () => { await data.remove('orders', order.id); navigate('/'); }}
+                onDelete={async () => {
+                  // товары заказа уходят вместе с заказом (поставщиков у удаляемого заказа нет — запрет проверен)
+                  for (const i of ds.orderItems.filter((x) => x.orderId === order.id)) await data.remove('orderItems', i.id);
+                  await data.remove('orders', order.id);
+                  navigate('/');
+                }}
               />
             </>
           ) : null}

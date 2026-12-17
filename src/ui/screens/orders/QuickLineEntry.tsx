@@ -17,6 +17,7 @@ import { ErrorBanner, parseUserNumber } from '../../components';
 import { formatCoef, formatMoney, unitOf } from '../../format';
 import { listValues } from '../../directories/records';
 import { ProductNameInput, fillNote, useProductHints } from './ProductNameInput';
+import { lineLinker } from './orderItemsLogic';
 
 type Key = 'name' | 'qty' | 'price';
 
@@ -71,7 +72,8 @@ export function QuickLineEntry({ order, so, nextSeq, rate, onPasteTable }: {
       const from = hintFor(name);
       if (from) Object.assign(line, productFill(from, qty as number));
       const snapshot = text;
-      await data.save('lines', line);
+      // товара нет в заказе — он добавится в «Товары заказа»; есть — строка привяжется к нему
+      await data.save('lines', await lineLinker(data)(line));
       // Пока шла запись, человек мог начать следующий товар: очищаем только поля, которые не менялись с Enter.
       const now = textRef.current;
       const keep = (k: Key) => (now[k] === snapshot[k] ? '' : now[k]);

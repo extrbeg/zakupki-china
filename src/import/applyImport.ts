@@ -18,7 +18,7 @@ export function hasUserData(ds: Dataset): boolean {
 }
 
 /** Порядок записи: справочники раньше ссылающихся на них записей. */
-const WRITE_ORDER: (keyof ImportData)[] = ['lists', 'cities', 'rates', 'suppliers', 'agents', 'carriers', 'orders', 'supplierOrders', 'lines', 'shipments', 'batches', 'declarations', 'costs'];
+const WRITE_ORDER: (keyof ImportData)[] = ['lists', 'cities', 'rates', 'suppliers', 'agents', 'carriers', 'orders', 'orderItems', 'supplierOrders', 'lines', 'shipments', 'batches', 'declarations', 'costs'];
 
 /** Чистая часть: план за вычетом того, что уже есть в таблице. */
 export function mergeWithExisting(plan: ImportPlan, existing: Dataset): { data: ImportData; skipped: ImportProblem[] } {
@@ -70,6 +70,7 @@ export function mergeWithExisting(plan: ImportPlan, existing: Dataset): { data: 
   });
   out.supplierOrders = (d.supplierOrders ?? []).filter((so) => !skippedOrders.has(so.orderId))
     .map((so) => (supplierId.has(so.supplierId) ? { ...so, supplierId: supplierId.get(so.supplierId)! } : so));
+  out.orderItems = (d.orderItems ?? []).filter((i) => !skippedOrders.has(i.orderId));
   const skippedLines = new Set((d.lines ?? []).filter((l) => skippedOrders.has(l.orderId)).map((l) => l.id));
   out.lines = (d.lines ?? []).filter((l) => !skippedLines.has(l.id));
   out.batches = (d.batches ?? []).filter((b) => !skippedLines.has(b.lineId));

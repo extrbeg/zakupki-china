@@ -1,5 +1,6 @@
 // Разовое проставление при входе (G29, G33): поставкам без типа — тип по прежнему `mode`, поставщикам в заказе — тип поставки
-// по прежнему «План. доставка», затратам без номера — номера по порядку дат. Метка `codesVersion` в «_meta»: совпала — ничего не читается и не пишется.
+// по прежнему «План. доставка», затратам без номера — номера по порядку дат, строкам поставщиков без товара заказа — товары заказа
+// (одинаковые названия заказа — один товар; новые товары дописываются в «Товары заказа» одной записью). Метка `codesVersion` в «_meta»: совпала — ничего не читается и не пишется.
 // Запись — одной на колонку (null — ячейка не трогается), только в пустые ячейки: лист перечитывается прямо перед записью,
 // и номер, вписанный руками (или другим устройством) после загрузки, не перезаписывается.
 
@@ -7,15 +8,16 @@ import type { SheetsApi } from '../google/sheetsApi';
 import { a1, rect } from '../google/a1';
 import type { EntityName } from '../domain/model';
 import { planCostCodes } from '../domain/numbering';
+import { planOrderItems } from '../domain/orderItems';
 import { planShipmentTypeIds, planSupplierOrderTypeIds } from '../domain/shipmentTypes';
 import { sheetFor } from '../store/schema';
 import { mapHeaders, SheetsStore, upsertKeyValue } from '../store/sheetsStore';
 import { readMeta } from './installScript';
 
-export const CODES_VERSION = '2';
+export const CODES_VERSION = '3';
 export const CODES_META_KEY = 'codesVersion';
 
-export interface CodesReport { shipmentTypes: number; costCodes: number; supplierOrderTypes: number }
+export interface CodesReport { shipmentTypes: number; costCodes: number; supplierOrderTypes: number; orderItems: number }
 
 const norm = (v: unknown) => String(v ?? '').trim();
 
@@ -24,15 +26,19 @@ export async function ensureCodes(api: SheetsApi, spreadsheetId: string): Promis
   const meta = await readMeta(api, spreadsheetId);
   if (meta[CODES_META_KEY] === CODES_VERSION) return null;
 
-  const ds = await new SheetsStore(api, spreadsheetId).load();
+  const store = new SheetsStore(api, spreadsheetId);
+  const ds = await store.load();
   const types = planShipmentTypeIds(ds);
   const codes = planCostCodes(ds);
   const shipmentTypes = await fillEmpty(api, spreadsheetId, 'shipments', 'typeId', new Map(types.map((t) => [t.id, t.typeId])));
   const costCodes = await fillEmpty(api, spreadsheetId, 'costs', 'code', new Map(codes.map((c) => [c.id, c.code])));
   const soTypes = planSupplierOrderTypeIds(ds);
   const supplierOrderTypes = await fillEmpty(api, spreadsheetId, 'supplierOrders', 'plannedTypeId', new Map(soTypes.map((t) => [t.id, t.typeId])));
+  const plan = planOrderItems(ds);
+  if (plan.items.length > 0) await store.bulkInsert('orderItems', plan.items);
+  await fillEmpty(api, spreadsheetId, 'lines', 'orderItemId', new Map(plan.links.map((l) => [l.lineId, l.orderItemId])));
   await upsertKeyValue(api, spreadsheetId, sheetFor('meta').sheet, CODES_META_KEY, CODES_VERSION);
-  return { shipmentTypes, costCodes, supplierOrderTypes };
+  return { shipmentTypes, costCodes, supplierOrderTypes, orderItems: plan.items.length };
 }
 
 /** Записать значения в колонку `key` строк с этими id — только туда, где ячейка пуста. Возвращает число записанных. */

@@ -248,6 +248,10 @@ describe('mapLegacy — справочники, города, курсы', () =>
   it('счётчики предпросмотра — по числу записей', () => {
     const { stats } = plan();
     expect(stats).toMatchObject({ orders: 3, supplierOrders: 4, lines: 5, suppliers: 4, costs: 4, rates: 3, cities: 3, agents: 1, carriers: 1, shipments: 1, batches: 2 });
+    const { data } = plan();
+    // товары заказа — из позиций; каждая позиция привязана к товару своего заказа
+    expect(stats.orderItems).toBeGreaterThan(0);
+    expect(data.lines!.every((l) => data.orderItems!.some((i) => i.id === l.orderItemId && i.orderId === l.orderId))).toBe(true);
   });
 });
 

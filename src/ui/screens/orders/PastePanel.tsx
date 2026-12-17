@@ -10,6 +10,7 @@ import { ErrorBanner, TextField } from '../../components';
 import { formatNumber, formatQty } from '../../format';
 import { positionsWord } from './linesLogic';
 import { parsePastedLines } from './pasteLines';
+import { lineLinker } from './orderItemsLogic';
 
 export function PastePanel({ order, so, nextSeq, initialText, onClose }: {
   order: Order; so: SupplierOrder; nextSeq: number; initialText: string; onClose: () => void;
@@ -28,9 +29,10 @@ export function PastePanel({ order, so, nextSeq, initialText, onClose }: {
     let done = 0;
     try {
       let seq = nextSeq;
+      const link = lineLinker(data);   // товара нет в заказе — он добавится в «Товары заказа»
       for (const r of good) {
         const line: Line = { id: newId('ln'), orderId: order.id, supplierOrderId: so.id, seq: seq++, ...r.line!, purchased: false };
-        await data.save('lines', line);
+        await data.save('lines', await link(line));
         done++;
       }
       onClose();

@@ -21,6 +21,7 @@ import { formatCoef, formatMoney, formatNumber, unitOf } from '../../format';
 import { PACK_KEYS, linePack, packCbm, packOf, packTotals } from '../../../domain/packing';
 import { compact, lineDeleteBlock, suggestionBasis, suggestionText, supplierOrderCode } from './orderLogic';
 import { ProductNameInput, fillNote, useProductHints } from './ProductNameInput';
+import { syncLineToItem } from './orderItemsLogic';
 
 type NumKey = 'qty' | 'unitPrice' | 'dutyRate' | 'cbm' | 'weight' | 'places' | 'coef' | PackKey;
 type PackKey = (typeof PACK_KEYS)[number];
@@ -139,7 +140,8 @@ export function LineForm({ order, so, line, nextSeq, rate, onClose }: {
         id: line?.id ?? newId('ln'), orderId: order.id, supplierOrderId: so.id, seq: line?.seq ?? nextSeq,
         ...rest.texts, ...values, cbm: totalShown('cbm'), weight: totalShown('weight'), places: totalShown('places'), purchased: draft.purchased,
       } as Line);
-      await data.save('lines', record);
+      // общие поля товара (название, параметры, единица) — в товар заказа и другие его строки; новой строке — товар заказа
+      await data.save('lines', await syncLineToItem(data, record));
       onClose();
     } catch (e) {
       setSaveError(e);

@@ -6,6 +6,7 @@ import { planCostCodes } from '../domain/numbering';
 import { TYPE_ID_BY_MODE } from '../domain/shipmentTypes';
 import type { Batch, Carrier, City, Cost, Currency, ISODate, Line, ListItem, ListKey, Order, PaymentAgent, Rate, Shipment, Supplier, SupplierOrder } from '../domain/model';
 import { sheetFor } from '../store/schema';
+import { withOrderItems } from '../domain/orderItems';
 import { newId } from '../domain/ids';
 import { bool, columnOf, date, findHeaderRow, hasAny, isBlank, looksLikeDateSerial, nameKey, norm, num, ruDate, text } from './cells';
 import type { ImportData, ImportPlan, ImportProblem, LegacyRaw } from './types';
@@ -543,8 +544,14 @@ export function mapLegacy(raw: LegacyRaw, today: ISODate): ImportPlan {
   mapLists(ctx);
   ctx.data.agents = mapByHeaders<PaymentAgent>(ctx, 'Платежные агенты', 'agents', 'agt');
   ctx.data.carriers = mapByHeaders<Carrier>(ctx, 'Перевозчики', 'carriers', 'car');
+  // Товары заказа — из позиций: одинаковые названия заказа — один товар.
+  if (ctx.data.lines) {
+    const linked = withOrderItems({ orderItems: [], lines: ctx.data.lines });
+    ctx.data.orderItems = linked.orderItems;
+    ctx.data.lines = linked.lines;
+  }
   // Порядок ключей data — порядок записи (сначала справочники, потом ссылающиеся на них записи).
-  const order: (keyof ImportData)[] = ['lists', 'cities', 'rates', 'suppliers', 'agents', 'carriers', 'orders', 'supplierOrders', 'lines', 'shipments', 'batches', 'declarations', 'costs'];
+  const order: (keyof ImportData)[] = ['lists', 'cities', 'rates', 'suppliers', 'agents', 'carriers', 'orders', 'orderItems', 'supplierOrders', 'lines', 'shipments', 'batches', 'declarations', 'costs'];
   ctx.data = Object.fromEntries(order.filter((k) => ctx.data[k] !== undefined).map((k) => [k, ctx.data[k]])) as ImportData;
 
   const stats: Record<string, number> = {};

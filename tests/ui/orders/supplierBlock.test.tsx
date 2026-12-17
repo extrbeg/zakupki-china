@@ -71,7 +71,7 @@ describe('блок поставщика: заголовок и таблица т
 
   it('расчёт по каждой позиции: AB, прогноз на кол-во, AV, себестоимость на кол-во, AW, отклонение — по действующему AD', async () => {
     renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const r1 = screen.getByTestId('line-ln1');
     expect([cell(r1, 'qty'), cell(r1, 'price'), cell(r1, 'X'), cell(r1, 'Y'), cell(r1, 'Z')]).toEqual(['1000шт', '5,00', '5000,00', '50,00', '50000,00']);
     expect([adShown(r1), cell(r1, 'AB'), cell(r1, 'ABqty')]).toEqual(['1,5', '75,00', '75000,00']);
@@ -95,7 +95,7 @@ describe('блок поставщика: заголовок и таблица т
 describe('расчётный коэффициент поставщика', () => {
   it('сохраняется сразу; позиции без своего AD пересчитываются, со своим — нет', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     set(within(block('12-1')).getByLabelText(AD_FIELD), '2');
     await waitFor(() => expect(cell(screen.getByTestId('line-ln3'), 'AB')).toBe('400,00'));
     expect(cell(screen.getByTestId('line-ln1'), 'AB')).toBe('75,00');
@@ -104,7 +104,7 @@ describe('расчётный коэффициент поставщика', () =>
 
   it('неверный AD — ошибка у поля, не сохраняется', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const ad = within(block('12-1')).getByLabelText(AD_FIELD);
     set(ad, '0');
     expect(await within(block('12-1')).findByText('Расчётный коэффициент должен быть больше нуля')).toBeTruthy();
@@ -123,7 +123,7 @@ describe('расчётный коэффициент поставщика', () =>
       seed.costs!.push({ id: `hc${i}`, entryDate: '2026-01-01', status: 'fact', targetType: 'line', targetId: `hl${i}`, costType: 'Прочее', amount: [1.4, 1.6, 1.5][i] * 1000, currency: 'RUB', rateManual: false });
     }
     const { store } = renderAt('/orders/o12', seed);
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     fireEvent.click(within(block('12-1')).getByRole('button', { name: /подсказка 1,50 \(по 3 закрытым позициям\)/ }));
     await waitFor(async () => expect((await store.load()).supplierOrders.find((s) => s.id === 'so1')?.coef).toBe(1.5));
     expect((within(block('12-1')).getByLabelText(AD_FIELD) as HTMLInputElement).value).toBe('1,5');
@@ -131,7 +131,7 @@ describe('расчётный коэффициент поставщика', () =>
 
   it('«как у поставщика» снимает своё AD позиции', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     fireEvent.click(within(screen.getByTestId('line-ln1')).getByRole('button', { name: 'Расчётный коэффициент позиции 1: как у поставщика' }));
     await waitFor(() => expect(cell(screen.getByTestId('line-ln1'), 'AB')).toBe('70,00'));
     const ln1 = (await store.load()).lines.find((l) => l.id === 'ln1');
@@ -145,7 +145,7 @@ describe('расчётный коэффициент поставщика', () =>
 describe('итоги поставщика и заказа = суммы строк', () => {
   it('сумма в валюте, сумма ₽, прогноз, себестоимость — без альтернатив; итоги заказа — по всем поставщикам', async () => {
     renderAt('/orders/o12', adSeed());
-    await screen.findByText('Кабель');
+    await screen.findAllByText('Кабель');
     const b1 = block('12-1');
     // по строкам: X 5000 + 200; Z 50 000 + 2 000; прогноз 75 000 + 2 800; себестоимость 50 000 + 2 000
     expect(termOf(b1, 'Итого в валюте')).toBe('5200,00CNY');
@@ -213,7 +213,7 @@ describe('строка быстрого ввода', () => {
 describe('«Подробнее» — полная форма позиции', () => {
   it('открывает все поля позиции; «как у поставщика» в форме очищает своё AD', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     fireEvent.click(within(block('12-1')).getByRole('button', { name: 'Подробнее о позиции 1' }));
     const form = screen.getByRole('form', { name: 'Позиция' });
     for (const label of [/^Название от заказчика/, /^Тех\. параметры/, /^Название в документах/, /^Название у поставщика/, /^Кол-во/, /^Цена за единицу/, /^HS-код/, /^Пошлина/, /^Упаковка/, /^Размер упаковки/, /^CBM всего/, /^Вес всего/, /^Мест/, /^Расчётный коэффициент себестоимости доставки/, /^Комментарий/]) {
@@ -295,8 +295,11 @@ describe('медленная запись (как в Sheets)', () => {
     fireEvent.keyDown(price(), { key: 'Enter' });
     await waitFor(() => expect(store.pending).toBe(1));
     set(name(), 'Следующий товар');          // пока запись идёт, пользователь уже вводит следующий
-    store.release();
+    store.release();                         // товар заказа «Фланец» (его в заказе не было)
+    await waitFor(() => expect(store.pending).toBe(1));
+    store.release();                         // строка поставщика
     await within(b).findByText('Фланец');
+    expect((await store.load()).orderItems.find((i) => i.customerName === 'Фланец')).toMatchObject({ orderId: 'o12', qty: 2 });
     expect((await store.load()).lines.find((l) => l.customerName === 'Фланец')).toMatchObject({ qty: 2, unitPrice: 3 });
     expect(name().value).toBe('Следующий товар');
     expect(qty().value).toBe('');
@@ -306,7 +309,7 @@ describe('медленная запись (как в Sheets)', () => {
   it('AD поставщика: ответ на промежуточную запись не откатывает текст поля; записан итоговый AD 1,58', async () => {
     const store = gatedStore(adSeed());
     renderWithStore('/orders/o12', store);
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const ad = () => within(block('12-1')).getByLabelText(AD_FIELD) as HTMLInputElement;
     set(ad(), '1');
     await waitFor(() => expect(store.pending).toBe(1));   // идёт запись промежуточного AD = 1
@@ -330,7 +333,7 @@ describe('флажок «В работу» в строке таблицы тов
 
   it('флажок в каждой строке, отмечен у позиций «В работу»', async () => {
     renderAt('/orders/o12', adSeed());
-    await screen.findByText('Кабель');
+    await screen.findAllByText('Кабель');
     expect([box('12-1-1').checked, box('12-1-2').checked, box('12-1-3').checked, box('12-2-1').checked]).toEqual([true, false, true, true]);
     expect(document.querySelectorAll('tr[data-testid^="line-"] input[type="checkbox"]')).toHaveLength(4);
   });
@@ -338,7 +341,7 @@ describe('флажок «В работу» в строке таблицы тов
   it('переключение сохраняется сразу; итоги поставщика и заказа меняются, не дожидаясь записи', async () => {
     const store = gatedStore(adSeed());
     renderWithStore('/orders/o12', store);
-    await screen.findByText('Кабель');
+    await screen.findAllByText('Кабель');
     fireEvent.click(box('12-1-2'));   // ln2: 10 × 3 CNY, курс 10, AD поставщика 1,4 → +30 CNY, +300 ₽, прогноз +420 ₽
     expect(box('12-1-2').checked).toBe(true);
     expect(screen.getByTestId('line-ln2').classList.contains('is-alt-row')).toBe(false);
@@ -365,7 +368,7 @@ describe('флажок «В работу» в строке таблицы тов
   it('медленная запись: быстрые клики не теряются и не откатываются ответами на промежуточные записи', async () => {
     const store = gatedStore(adSeed());
     renderWithStore('/orders/o12', store);
-    await screen.findByText('Кабель');
+    await screen.findAllByText('Кабель');
     fireEvent.click(box('12-1-2'));          // вкл
     await waitFor(() => expect(store.pending).toBe(1));
     fireEvent.click(box('12-1-1'));          // выкл
@@ -392,7 +395,7 @@ describe('флажок «В работу» в строке таблицы тов
 
   it('отметка в таблице поставщика видна в «Сравнении цен» и наоборот', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Кабель');
+    await screen.findAllByText('Кабель');
     fireEvent.click(box('12-1-2'));
     await waitFor(async () => expect((await store.load()).lines.find((l) => l.id === 'ln2')?.purchased).toBe(true));
     fireEvent.click(screen.getByRole('tab', { name: 'Сравнение цен' }));
@@ -443,7 +446,7 @@ describe('названия коэффициентов (G22)', () => {
 
   it('поле поставщика называется полным именем, прежней подписи «AD поставщика» нет', async () => {
     renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const b = block('12-1');
     expect(within(b).getByLabelText('Расчётный коэффициент себестоимости доставки (для всех товаров поставщика)')).toBeTruthy();
     expect(within(b).queryByLabelText(/^AD поставщика/)).toBeNull();
@@ -451,7 +454,7 @@ describe('названия коэффициентов (G22)', () => {
 
   it('форма позиции: поле называется «Расчётный коэффициент себестоимости доставки», в подсказке — коэффициент поставщика', async () => {
     renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     fireEvent.click(within(block('12-1')).getByRole('button', { name: 'Подробнее о позиции 3' }));
     const form = screen.getByRole('form', { name: 'Позиция' });
     expect(within(form).getByLabelText(/^Расчётный коэффициент себестоимости доставки/)).toBeTruthy();
@@ -464,7 +467,7 @@ describe('расчётный коэффициент прямо в таблице
 
   it('Enter сохраняет своё значение позиции и пересчитывает прогноз; значение выделено', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const row = () => screen.getByTestId('line-ln3');
     expect(adInput(row()).value).toBe('');
     set(adInput(row()), '2,5');
@@ -482,7 +485,7 @@ describe('расчётный коэффициент прямо в таблице
     const store = gatedStore(adSeed());
     store.gated = false;
     renderWithStore('/orders/o12', store);
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const input = () => adInput(screen.getByTestId('line-ln3'));
     set(input(), '1,9');
     fireEvent.blur(input());
@@ -495,7 +498,7 @@ describe('расчётный коэффициент прямо в таблице
 
   it('неверное значение — ошибка в ячейке, не сохраняется; ноль и отрицательное тоже', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const row = () => screen.getByTestId('line-ln3');
     set(adInput(row()), 'abc');
     fireEvent.keyDown(adInput(row()), { key: 'Enter' });
@@ -517,7 +520,7 @@ describe('расчётный коэффициент прямо в таблице
 
   it('пустое значение снимает своё: позиция снова берёт коэффициент поставщика', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const row = () => screen.getByTestId('line-ln1');
     expect(adInput(row()).value).toBe('1,5');
     set(adInput(row()), '');
@@ -531,7 +534,7 @@ describe('расчётный коэффициент прямо в таблице
 
   it('кнопка «×» возвращает «как у поставщика»; у позиции без своего значения её нет', async () => {
     const { store } = renderAt('/orders/o12', adSeed());
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     expect(within(screen.getByTestId('line-ln3')).queryByRole('button', { name: /как у поставщика/ })).toBeNull();
     fireEvent.click(within(screen.getByTestId('line-ln1')).getByRole('button', { name: 'Расчётный коэффициент позиции 1: как у поставщика' }));
     await waitFor(async () => expect(await lineCoef(store, 'ln1')).toBeUndefined());
@@ -541,7 +544,7 @@ describe('расчётный коэффициент прямо в таблице
   it('медленная запись: текст в ячейке не откатывается, записывается последнее подтверждённое значение', async () => {
     const store = gatedStore(adSeed());
     renderWithStore('/orders/o12', store);
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const input = () => adInput(screen.getByTestId('line-ln3'));
     set(input(), '2');
     fireEvent.keyDown(input(), { key: 'Enter' });
@@ -563,7 +566,7 @@ describe('расчётный коэффициент прямо в таблице
   it('очередь общая с флажком «В работу»: запись коэффициента не стирает отметку и наоборот', async () => {
     const store = gatedStore(adSeed());
     renderWithStore('/orders/o12', store);
-    await screen.findByText('Задвижка');
+    await screen.findAllByText('Задвижка');
     const input = () => adInput(screen.getByTestId('line-ln2'));
     set(input(), '1,7');
     fireEvent.keyDown(input(), { key: 'Enter' });

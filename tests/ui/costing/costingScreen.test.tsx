@@ -54,14 +54,16 @@ describe('экран «Себестоимость»', () => {
   it('ничего не выбрано — подсказка «Выберите заказы», таблицы нет', async () => {
     await renderCosting();
     expect(screen.getByText('Выберите заказы')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('table', { name: 'Заказы' })).toBeTruthy();   // таблица выбора заказов есть, расчёта — нет
+    expect(document.querySelector('.costing-table--main')).toBeNull();
   });
 
   it('поиск по названию сужает список заказов для выбора', async () => {
     await renderCosting();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    const orderBoxes = () => screen.getAllByRole('checkbox', { name: /^Выбрать заказ/ });
+    expect(orderBoxes()).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('Поиск заказа'), { target: { value: 'кабел' } });
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(orderBoxes()).toHaveLength(1);
     expect(screen.getByRole('checkbox', { name: /№ 6/ })).toBeTruthy();
   });
 
@@ -137,5 +139,50 @@ describe('экран «Себестоимость»', () => {
     expect(rows.find((r) => r[0] === 'Дата расчёта')).toEqual(['Дата расчёта', '2026-10-25']);
     expect(rows.find((r) => r[0] === 'Заказы')).toEqual(['Заказы', '12']);
     expect(rows.some((r) => r[3] === 'Кран DN50' && r.includes(125))).toBe(true);
+  });
+});
+
+describe('выбор заказов таблицей и сравнение', () => {
+  const extra: Partial<Dataset> = {
+    ...seed,
+    orders: [...seed.orders!, { id: 'o13', number: 13, date: '2026-09-10', title: 'Краны-2', customer: 'Заказчик Север', payer: 'ООО Плательщик', calcDate: '2026-10-01', costsComplete: true }],
+    supplierOrders: [...seed.supplierOrders!, { id: 'so13', orderId: 'o13', seq: 1, supplierId: 's2', currency: 'CNY' }],
+    lines: [...seed.lines!, { id: 'l13', orderId: 'o13', supplierOrderId: 'so13', seq: 1, customerName: 'кран dn50', qty: 50, unitPrice: 4, purchased: true, coef: 1.5 }],
+    shipments: [{ ...seed.shipments![0], arrivalDate: '2026-11-20' }],
+    declarations: [{ id: 'd1', shipmentId: 'sh1', number: '10702/1', date: '2026-11-25' }, { id: 'd0', shipmentId: 'sh1', number: '10702/0', date: '2026-11-22' }],
+    costs: [...seed.costs!, { id: 'c13', entryDate: '2026-10-01', status: 'fact', targetType: 'line', targetId: 'l13', costType: 'Прочее', amount: 2000, currency: 'RUB', rateManual: false }],
+  };
+  async function renderExtra() {
+    render(<MemoryRouter><DataProvider store={new LocalStore(`zk:t:costing${++counter}`, extra)} today="2026-10-25"><CostingScreen /></DataProvider></MemoryRouter>);
+    return screen.findByRole('table', { name: 'Заказы' });
+  }
+
+  it('таблица заказов: номер, название, поставщик, плательщик, заказчик, дата заказа, дата ДТ (самая поздняя декларация); свежие сверху', async () => {
+    const table = await renderExtra();
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['', 'Номер заказа', 'Название', 'Поставщик', 'Плательщик', 'Заказчик', 'Дата заказа', 'Дата ДТ']);
+    const rows = within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').slice(1).map((c) => c.textContent));
+    expect(rows[0]).toEqual(['№ 13', 'Краны-2', 'Beta Cable', 'ООО Плательщик', 'Заказчик Север', '10.09.2026', '—']);
+    expect(rows[1]).toEqual(['№ 12', 'Краны', 'Alpha Valve', '', 'Заказчик Север', '01.09.2026', '25.11.2026']);
+  });
+
+  it('поиск по товару находит заказы с ним и показывает совпавший товар; флажок в шапке выбирает найденные', async () => {
+    const table = await renderExtra();
+    fireEvent.change(screen.getByLabelText('Поиск заказа'), { target: { value: 'dn50' } });
+    expect(within(table).getAllByRole('checkbox', { name: /^Выбрать заказ/ }).map((c) => c.getAttribute('aria-label'))).toEqual(['Выбрать заказ № 13', 'Выбрать заказ № 12']);
+    expect(within(table).getAllByTestId('matched').map((m) => m.textContent)).toEqual(['товар: кран dn50', 'товар: Кран DN50']);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Выбрать все найденные заказы' }));
+    expect(screen.getByText(/выбрано заказов: 2/)).toBeTruthy();
+  });
+
+  it('два заказа с одинаковым товаром — сравнение: себестоимость за единицу, коэффициенты, лучший подсвечен', async () => {
+    await renderExtra();
+    pick(/№ 12/);
+    pick(/№ 13/);
+    const cmp = await screen.findByRole('table', { name: 'Сравнение заказов' });
+    expect(within(cmp).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['Кран DN50']);
+    const best = cmp.querySelector('.costing-compare__best') as HTMLElement;
+    expect(best.getAttribute('data-testid')).toBe('cmp-кран dn50-o13');   // 2000 / 50 = 40 ₽ за ед. — дешевле
+    expect(best.textContent).toMatch(/40,00/);
+    expect(screen.queryByText('Кабель ВВГ', { selector: '.costing-compare__table th' })).toBeNull();
   });
 });

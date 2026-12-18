@@ -2,8 +2,6 @@
 .costing-picker { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 12px 16px; margin-bottom: var(--gap); }
 .costing-picker__head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--gap); }
 .costing-picker__head .field { flex: 1 1 220px; max-width: 360px; }
-.costing-picker__list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 220px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 16px; }
-.costing-picker__list .checkbox { min-height: 32px; }
 .costing-picker__count { margin: 8px 0 0; }
 .costing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: var(--gap) 0; }
 .costing-status { margin: 0 0 var(--gap); padding: 8px 12px; border-radius: var(--radius); background: var(--c-demo-bg); color: var(--c-primary); }
@@ -14,7 +12,6 @@
 .costing-warnings { margin: 0 0 var(--gap); padding: 8px 16px 8px 32px; background: var(--c-warn-bg); border-radius: var(--radius); }
 .costing-warnings li { margin: 3px 0; }
 .costing-warnings a { margin-left: 8px; }
-.costing-table td, .costing-table th { white-space: nowrap; }
 .costing-num { text-align: right; }
 .costing-toggle { min-width: 30px; }
 .costing-provisional { color: var(--c-muted); }
@@ -29,6 +26,61 @@
 .costing-detail th, .costing-detail td { padding: 4px 8px; border-bottom: 1px solid var(--c-border); text-align: left; }
 .costing-detail td.costing-num, .costing-detail th.costing-num { text-align: right; }
 @media (max-width: 600px) {
-  .costing-picker__list { grid-template-columns: 1fr; }
 }
 .costing-table th.costing-coef { white-space: normal; min-width: 4.5rem; }
+
+/* Выбор заказов: таблица, видно до 10 строк, дальше прокрутка; шапка стоит на месте. */
+.costing-picker__scroll { margin-top: 10px; max-height: calc(2.35rem * 11); overflow: auto; border: 1px solid var(--c-border); border-radius: var(--radius); }
+.costing-orders { width: 100%; margin: 0; font-size: 0.88rem; table-layout: fixed; }
+/* ширины колонок: флажок, номер, название, поставщик, плательщик, заказчик, две даты — всё в ширину окна */
+.costing-orders th:nth-child(1) { width: 2.2rem; }
+.costing-orders th:nth-child(2) { width: 12%; }
+.costing-orders th:nth-child(3) { width: 15%; }
+.costing-orders th:nth-child(4) { width: 17%; }
+.costing-orders th:nth-child(5), .costing-orders th:nth-child(6) { width: 12%; }
+.costing-orders th:nth-child(7), .costing-orders th:nth-child(8) { width: 12%; }
+.table.costing-orders td:nth-child(7), .table.costing-orders td:nth-child(8) { white-space: nowrap; }
+.costing-orders td { overflow-wrap: break-word; }
+.table.costing-orders th, .table.costing-orders td { padding: 6px 6px; vertical-align: top; white-space: normal; }
+.costing-orders thead th { position: sticky; top: 0; z-index: 1; background: var(--c-surface); box-shadow: inset 0 -1px 0 var(--c-border); white-space: normal; }
+.costing-orders tbody tr { cursor: pointer; }
+.costing-orders tbody tr:hover { background: #fafbfc; }
+.costing-orders tbody tr.is-picked { background: var(--c-demo-bg); }
+.costing-orders__pick { width: 1%; }
+.costing-actions__group { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+
+/* Расчёт всегда по ширине окна: плотный шрифт, переносы в шапке и в названиях. */
+.costing-print__head { margin: 0 0 10px; color: var(--c-muted); font-size: 0.92rem; }
+.costing-print__head strong { color: var(--c-text); }
+.costing-table { width: 100%; font-size: 0.82rem; }
+.table.costing-table th, .table.costing-table td { padding: 5px 6px; white-space: normal; vertical-align: top; }
+.costing-table thead th { font-size: 0.75rem; line-height: 1.2; vertical-align: bottom; }
+.costing-table .costing-num { white-space: nowrap; }
+.costing-cell--name { overflow-wrap: anywhere; min-width: 7rem; }
+
+/* Сравнение заказов по товарам */
+.costing-compare { margin-top: var(--gap); }
+.costing-compare__title { font-size: 1.05rem; margin: 0 0 8px; }
+.costing-compare__table td div { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.costing-compare__table .costing-note { display: inline; margin-right: 6px; }
+.costing-compare__best { background: #e8f5ec; }
+
+/* Телефон: строка расчёта — карточкой «подпись — значение». */
+@media (max-width: 700px) {
+  .costing-table--main thead { display: none; }
+  .costing-table--main, .costing-table--main tbody, .costing-table--main tr, .costing-table--main td { display: block; width: 100%; }
+  .costing-table--main tr { border: 1px solid var(--c-border); border-radius: var(--radius); margin-bottom: 8px; padding: 4px 8px; }
+  .costing-table--main td { border: 0; padding: 3px 0; text-align: right; }
+  .costing-table--main td[data-label]::before { content: attr(data-label); float: left; color: var(--c-muted); margin-right: 8px; text-align: left; }
+  .costing-table--main tr.costing-detail td { text-align: left; }
+}
+
+/* Печать: на листе только расчёт. */
+@media print {
+  body * { visibility: hidden; }
+  .costing-print, .costing-print * { visibility: visible; }
+  .costing-print { position: absolute; left: 0; top: 0; width: 100%; }
+  .costing-print .costing-toggle { display: none; }
+  .costing-print .table-scroll { overflow: visible; }
+  @page { size: A4 landscape; margin: 10mm; }
+}

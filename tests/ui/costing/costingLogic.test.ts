@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeCosting } from '../../../src/domain/costing';
 import { emptyDataset, type Cost, type Dataset } from '../../../src/domain/model';
-import { buildReportRows, buildRows, deviationPct, selectionTotals, selectionWarnings } from '../../../src/ui/screens/costing/costingLogic';
+import { buildReportRows, buildRows, deviationPct, pickerRows, selectionTotals, selectionWarnings } from '../../../src/ui/screens/costing/costingLogic';
 
 const TODAY = '2026-10-25';
 
@@ -154,5 +154,29 @@ describe('номер заказа с кодом (G33)', () => {
     expect(report.find((r) => r[0] === 'З-2026-012')).toBeTruthy();
     const notComplete = selectionWarnings(ds, costing, sel).find((w) => w.warning.code === 'NOT_COMPLETE');
     expect(notComplete?.links).toEqual([{ to: '/orders/o12', label: 'Заказ З-2026-012' }]);
+  });
+});
+
+describe('выбор заказов: дата ДТ и поиск по товару', () => {
+  const ds = (batchDecl?: string): Dataset => ({
+    ...emptyDataset(),
+    orders: [{ id: 'o1', number: 1, date: '2026-09-01', costsComplete: false }],
+    supplierOrders: [{ id: 'so1', orderId: 'o1', seq: 1, supplierId: 's1', currency: 'RUB' }],
+    suppliers: [{ id: 's1', name: 'Alpha' }],
+    lines: [{ id: 'l1', orderId: 'o1', supplierOrderId: 'so1', seq: 1, customerName: 'Кран DN50', qty: 1, unitPrice: 1, purchased: true }],
+    shipments: [{ id: 'sh1', number: 'П-1', mode: 'sea_container', vatRate: 22 }],
+    batches: [{ id: 'b1', shipmentId: 'sh1', lineId: 'l1', qty: 1, declarationId: batchDecl }],
+    declarations: [{ id: 'd1', shipmentId: 'sh1', date: '2026-11-22' }, { id: 'd2', shipmentId: 'sh1', date: '2026-11-25' }],
+  });
+
+  it('партия со своей декларацией — её дата; без декларации — самая поздняя декларация поставки', () => {
+    expect(pickerRows(ds('d1'), '')[0].customsDate).toBe('2026-11-22');
+    expect(pickerRows(ds(), '')[0].customsDate).toBe('2026-11-25');
+  });
+
+  it('найденный по товару заказ несёт совпавший товар; по номеру или поставщику — без него', () => {
+    expect(pickerRows(ds(), 'dn50')[0].matched).toEqual(['Кран DN50']);
+    expect(pickerRows(ds(), 'alpha')[0].matched).toEqual([]);
+    expect(pickerRows(ds(), 'нет такого')).toEqual([]);
   });
 });

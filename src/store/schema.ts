@@ -126,6 +126,7 @@ export const SHEETS: SheetDef[] = [
       c('currency', 'Валюта'), c('rate', 'Курс', 'number'), c('rateDate', 'Дата курса', 'date'), c('rateManual', 'Курс вручную', 'bool'),
       cr('amountRub', F.amountRub, ['Сумма в р.'], 'number'), c('comment', 'Комментарий'),
       c('code', 'Номер затраты'),   // G33: «Р-ГГГГ-<заказ>-NNN» / «Р-ГГГГ-П<NNN>-NNN»; в конце
+      c('invoiceId', 'invoiceId'),   // общий у статей одного счёта; в конце
     ],
   },
 ];

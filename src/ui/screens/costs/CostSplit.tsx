@@ -1,7 +1,7 @@
 // Разбивка затраты на поставку / декларацию по заказам под суммой (история 100): «Заказ З-… — 62 % (… ₽)».
 // Считает движок по всему набору с этой затратой в введённом виде (рубли — как в форме), поэтому до сохранения — «предварительно».
 
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { computeCosting } from '../../../domain/costing';
 import { costSharesByOrder, costUnallocatedRub } from '../../../domain/costShares';
 import type { Cost, CostTargetType, ISODate } from '../../../domain/model';
@@ -15,8 +15,10 @@ const DRAFT_ID = '__draft__';
 
 export interface SplitDraft { id?: string; entryDate?: ISODate; targetType: CostTargetType; targetId?: string; costType?: string }
 
-export function CostSplit({ saved, draft, rub }: { saved?: Cost; draft: SplitDraft; rub: number | undefined }) {
+/** compact — одной строкой, для статьи в счёте из нескольких. */
+export function CostSplit({ saved, draft, rub, compact = false }: { saved?: Cost; draft: SplitDraft; rub: number | undefined; compact?: boolean }) {
   const { ds, costing, today } = useData();
+  const titleId = useId();
   const hasRub = typeof rub === 'number' && Number.isFinite(rub);
 
   const result = useMemo(() => {
@@ -38,9 +40,30 @@ export function CostSplit({ saved, draft, rub }: { saved?: Cost; draft: SplitDra
     || (saved.costType ?? '') !== (draft.costType ?? '') || typeof savedRub !== 'number' || !hasRub || Math.abs(savedRub - rub!) > 0.005;
   const rule = splitRuleText(ds, draft.targetType, draft.targetId, draft.costType);
 
+  const orderName = (id: string) => { const o = ds.orders.find((x) => x.id === id); return o ? orderRef(o) : '?'; };
+  const unallocated = result && Math.abs(result.unallocated) > 0.005 ? (
+    <p className="cost-split__note rate-note--warn">
+      Не распределено: {formatMoney(result.unallocated)} ₽ — в поставке нет товаров с базой деления (добавьте их в «Что едет»).
+    </p>
+  ) : null;
+
+  if (compact) {
+    if (!result) return null;
+    return (
+      <>
+        {result.shares.length > 0 ? (
+          <p className="cost-split__note" title={rule ?? undefined}>
+            По заказам: {result.shares.map((s) => `${orderName(s.orderId)} — ${formatSharePct(s.pct)} (${formatMoney(s.rub)} ₽)`).join('; ')}
+          </p>
+        ) : null}
+        {unallocated}
+      </>
+    );
+  }
+
   return (
-    <section className="cost-split" aria-labelledby="cost-split-title">
-      <p className="cost-split__title" id="cost-split-title">
+    <section className="cost-split" aria-labelledby={titleId}>
+      <p className="cost-split__title" id={titleId}>
         Как делится по заказам{result && preliminary ? ' — предварительно, до сохранения' : ''}
       </p>
       {rule ? <p className="cost-split__note">{rule}. Все затраты поставки делятся на все заказы в ней.</p> : null}
@@ -50,17 +73,10 @@ export function CostSplit({ saved, draft, rub }: { saved?: Cost; draft: SplitDra
         <>
           {result.shares.length > 0 ? (
             <ul>
-              {result.shares.map((s) => {
-                const o = ds.orders.find((x) => x.id === s.orderId);
-                return <li key={s.orderId}>Заказ {o ? orderRef(o) : '?'} — {formatSharePct(s.pct)} ({formatMoney(s.rub)} ₽)</li>;
-              })}
+              {result.shares.map((s) => <li key={s.orderId}>Заказ {orderName(s.orderId)} — {formatSharePct(s.pct)} ({formatMoney(s.rub)} ₽)</li>)}
             </ul>
           ) : null}
-          {Math.abs(result.unallocated) > 0.005 ? (
-            <p className="cost-split__note rate-note--warn">
-              Не распределено: {formatMoney(result.unallocated)} ₽ — в поставке нет товаров с базой деления (добавьте их в «Что едет»).
-            </p>
-          ) : null}
+          {unallocated}
         </>
       )}
     </section>

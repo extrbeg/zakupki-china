@@ -44,6 +44,8 @@ export interface CostDraft {
   /** Признак «курс вручную» сохранённой записи (для режима 'stored'). */
   storedManual?: boolean;
   comment?: string;
+  /** Общий id статей одного счёта; одна статья — пусто. */
+  invoiceId?: string;
 }
 
 export function newDraft(today: ISODate, preset?: { targetType?: CostTargetType; targetId?: string; currency?: Currency }): CostDraft {
@@ -66,7 +68,7 @@ export function draftFromCost(c: Cost): CostDraft {
     invoiceNumber: c.invoiceNumber, invoiceDate: c.invoiceDate, currency: c.currency,
     amount: num(c.amount) ? c.amount : undefined, amountRub: num(c.amountRub) ? c.amountRub : undefined,
     amountSource: !num(c.amount) && num(c.amountRub) ? 'rub' : 'currency',
-    rate: c.rate, rateDate: c.rateDate, rateMode, storedManual: c.rateManual, comment: c.comment,
+    rate: c.rate, rateDate: c.rateDate, rateMode, storedManual: c.rateManual, comment: c.comment, invoiceId: c.invoiceId,
   };
 }
 
@@ -178,6 +180,7 @@ export function buildCost(d: CostDraft, auto: AutoRate): { cost?: Cost; errors: 
   opt('invoiceNumber', d.invoiceNumber?.trim());
   opt('invoiceDate', d.invoiceDate);
   opt('comment', d.comment?.trim());
+  opt('invoiceId', d.invoiceId);
 
   if (d.currency === 'RUB') {
     base.rate = 1;

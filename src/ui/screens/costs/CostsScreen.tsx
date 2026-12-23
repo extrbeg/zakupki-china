@@ -9,8 +9,9 @@ import { orderShipmentCostsWithoutRub, orderShipmentShares } from '../../../doma
 import type { Cost, CostStatus, CostTargetType, ISODate } from '../../../domain/model';
 import { useData } from '../../DataContext';
 import { AddableSelect, DataTable, DateField, EmptyState, SelectField, type DataColumn } from '../../components';
-import { CURRENCY_LABEL, formatMoney, formatRate, ruDate } from '../../format';
+import { CURRENCY_LABEL, CURRENCY_SHORT, formatMoney, formatRate, ruDate } from '../../format';
 import { formatSharePct } from './splitText';
+import { invoiceInfo } from '../../../domain/invoices';
 import { CostForm, type CostFormPreset } from './CostForm';
 import { TARGET_TYPES, costOrderId, costShipmentId, costTypeOptions, payeeLabel, targetLabel, targetOptions } from './costRefs';
 import '../rates/rates.css';
@@ -43,6 +44,8 @@ export default function CostsScreen() {
   const setFilter = (p: Partial<Filters>) => setFilters((f) => ({ ...f, ...p }));
 
   const rubById = useMemo(() => new Map(costing.costsRub.map((r) => [r.costId, r])), [costing.costsRub]);
+
+  const invoices = useMemo(() => invoiceInfo(ds.costs), [ds.costs]);
 
   const rows = useMemo((): Row[] => {
     const direct: Row[] = ds.costs.filter((c) => !filters.order || costOrderId(ds, c) === filters.order).map((c) => ({ cost: c }));
@@ -104,7 +107,17 @@ export default function CostsScreen() {
     { key: 'executor', header: F.executor, render: ({ cost: c }) => c.executor ?? '' },
     {
       key: 'invoice', header: F.invoiceNumber,
-      render: ({ cost: c }) => [c.invoiceNumber, c.invoiceDate ? `от ${ruDate(c.invoiceDate)}` : ''].filter(Boolean).join(' '),
+      render: ({ cost: c }) => {
+        const label = [c.invoiceNumber, c.invoiceDate ? `от ${ruDate(c.invoiceDate)}` : ''].filter(Boolean).join(' ');
+        const inv = invoices.get(c.id);
+        if (!inv) return label;
+        return (
+          <span className="cost-invoice">
+            {label}
+            <span className="rate-cell__src">статья {inv.index} из {inv.count} · весь счёт {formatMoney(inv.total)} {CURRENCY_SHORT[c.currency]}</span>
+          </span>
+        );
+      },
     },
     { key: 'amount', header: F.amount, align: 'right', render: ({ cost: c }) => <span className="num">{formatMoney(c.amount)}</span> },
     { key: 'currency', header: 'Валюта', render: ({ cost: c }) => CURRENCY_LABEL[c.currency] ?? c.currency },
@@ -135,7 +148,7 @@ export default function CostsScreen() {
       },
     },
     { key: 'comment', header: 'Комментарий', render: ({ cost: c }) => c.comment ?? '' },
-  ], [ds, rubById]);
+  ], [ds, rubById, invoices]);
 
   const editing = open?.mode === 'edit' ? ds.costs.find((c) => c.id === open.id) : undefined;
   const close = () => setOpen(null);
@@ -158,7 +171,7 @@ export default function CostsScreen() {
         open ? null : (
           <EmptyState
             title="Затрат пока нет"
-            text="Каждый платёж — отдельная строка со своим типом, датой оплаты и курсом. Многослойная оплата (рубли → доллар → юань) — несколько строк."
+            text="Каждый платёж — отдельная строка со своим типом, датой оплаты и курсом. Многослойная оплата (рубли → доллар → юань) — несколько строк. Если в одном счёте несколько статей (СВХ, растаможка, доставка), внесите их одним счётом кнопкой «Добавить статью»."
             actions={[{ label: 'Добавить затрату', onClick: () => setOpen({ mode: 'new' }) }]}
           />
         )

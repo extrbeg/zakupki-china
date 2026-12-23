@@ -2,7 +2,7 @@
 // и делится между партиями по их доле объёма (веса). Доставка на единицу = доставка партии / кол-во партии.
 // Пока в журнале у поставки нет затраты «Доставка», движок себестоимости берёт этот расчёт плановой доставкой (`plannedDeliveryCost`).
 
-import { costCategory } from './costing/costTypes';
+import { costCategory, isLocalDelivery } from './costing/costTypes';
 import type { Batch, Cost, Currency, Dataset, ISODate, Shipment, ShipmentBasis } from './model';
 import { deliveryBasis } from './shipmentTypes';
 
@@ -61,9 +61,9 @@ export function deliveryEstimate(ds: Pick<Dataset, 'lines' | 'batches' | 'shipme
   return { mode, basis, currency, rate: pos(sh.deliveryRate) ? sh.deliveryRate : undefined, measureTotal, total, rows, missing };
 }
 
-/** Есть ли у поставки в журнале затрата категории «Доставка» (план или факт). */
+/** Есть ли у поставки в журнале затрата категории «Доставка» (план или факт); довоз от СВХ до склада не в счёт. */
 export const hasJournalDelivery = (ds: Pick<Dataset, 'costs'>, shipmentId: string): boolean =>
-  ds.costs.some((c) => c.targetType === 'shipment' && c.targetId === shipmentId && costCategory(c.costType) === 'delivery');
+  ds.costs.some((c) => c.targetType === 'shipment' && c.targetId === shipmentId && costCategory(c.costType) === 'delivery' && !isLocalDelivery(c.costType));
 
 export const PLANNED_DELIVERY_PREFIX = 'est:';
 

@@ -42,7 +42,7 @@ export interface Shipment { id: string; number: string; mode: ShipmentMode; carr
 export interface Batch { id: string; shipmentId: string; lineId: string; qty: number; cbm?: number; weight?: number; places?: number; declarationId?: string; packLength?: number; packWidth?: number; packHeight?: number; packWeight?: number; unitsPerPack?: number }
 export interface Declaration { id: string; shipmentId: string; number?: string; date?: ISODate; comment?: string }
 /** Затрата. code — номер `Р-ГГГГ-<заказ>-NNN` / `Р-ГГГГ-П<NNN>-NNN` (G33); при смене привязки не меняется. */
-export interface Cost { id: string; code?: string; entryDate: ISODate; paymentDate?: ISODate; status: CostStatus; targetType: CostTargetType; targetId: string; costType: string; payeeType?: PayeeType; payeeId?: string; payeeText?: string; executor?: string; invoiceNumber?: string; invoiceDate?: ISODate; amount?: number; currency: Currency; rate?: number; rateDate?: ISODate; rateManual: boolean; amountRub?: number; comment?: string }
+export interface Cost { id: string; code?: string; entryDate: ISODate; paymentDate?: ISODate; status: CostStatus; targetType: CostTargetType; targetId: string; costType: string; payeeType?: PayeeType; payeeId?: string; payeeText?: string; executor?: string; invoiceNumber?: string; invoiceDate?: ISODate; amount?: number; currency: Currency; rate?: number; rateDate?: ISODate; rateManual: boolean; amountRub?: number; comment?: string; invoiceId?: string /* общий у статей одного счёта; у счёта с одной статьёй пуст */ }
 
 export interface Dataset {
   rates: Rate[]; lists: ListItem[]; countries: Country[]; provinces: Province[]; cities: City[]; suppliers: Supplier[]; agents: PaymentAgent[]; carriers: Carrier[];

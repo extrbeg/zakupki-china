@@ -42,13 +42,13 @@ describe('SHEETS', () => {
     expect(sheet('log').columns.map((c) => c.header)).toEqual(['Время', 'Уровень', 'Сообщение', 'Подробности']);
     expect(sheet('costs').columns.map((c) => c.key)).toEqual([
       'id', 'entryDate', 'paymentDate', 'status', 'targetType', 'targetId', 'costType', 'payeeType', 'payeeId', 'payeeText',
-      'executor', 'invoiceNumber', 'invoiceDate', 'amount', 'currency', 'rate', 'rateDate', 'rateManual', 'amountRub', 'comment', 'code',
+      'executor', 'invoiceNumber', 'invoiceDate', 'amount', 'currency', 'rate', 'rateDate', 'rateManual', 'amountRub', 'comment', 'code', 'invoiceId',
     ]);
   });
 
   it('G28/G29/G33: номера заказа и затраты, тип поставки и номер контейнера — новые колонки в конце; лист «Типы поставки»', () => {
     expect(sheet('orders').columns.at(-1)).toMatchObject({ key: 'code', header: 'Номер заказа', type: 'string' });
-    expect(sheet('costs').columns.at(-1)).toMatchObject({ key: 'code', header: 'Номер затраты', type: 'string' });
+    expect(sheet('costs').columns.at(-2)).toMatchObject({ key: 'code', header: 'Номер затраты', type: 'string' });
     expect(sheet('shipments').columns.map((c) => c.key)).toEqual([
       'id', 'number', 'mode', 'carrierId', 'consolidationDate', 'sentDate', 'arrivalDate', 'vatRate', 'comment', 'typeId', 'containerNo',
       'deliveryRate', 'deliveryCurrency', 'deliveryRateBasis', 'deliveryCost',

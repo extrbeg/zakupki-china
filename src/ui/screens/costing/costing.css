@@ -67,13 +67,21 @@
 
 /* Телефон: строка расчёта — карточкой «подпись — значение». */
 @media (max-width: 700px) {
-  .costing-table--main thead { display: none; }
-  .costing-table--main, .costing-table--main tbody, .costing-table--main tr, .costing-table--main td { display: block; width: 100%; }
-  .costing-table--main tr { border: 1px solid var(--c-border); border-radius: var(--radius); margin-bottom: 8px; padding: 4px 8px; }
-  .costing-table--main td { border: 0; padding: 3px 0; text-align: right; }
-  .costing-table--main td[data-label]::before { content: attr(data-label); float: left; color: var(--c-muted); margin-right: 8px; text-align: left; }
-  .costing-table--main tr.costing-detail td { text-align: left; }
+  .costing-fit .costing-table--main thead { display: none; }
+  .costing-fit .costing-table--main, .costing-fit .costing-table--main tbody, .costing-fit .costing-table--main tr, .costing-fit .costing-table--main td { display: block; width: 100%; }
+  .costing-fit .costing-table--main tr { border: 1px solid var(--c-border); border-radius: var(--radius); margin-bottom: 8px; padding: 4px 8px; }
+  .costing-fit .costing-table--main td { border: 0; padding: 3px 0; text-align: right; }
+  .costing-fit .costing-table--main td[data-label]::before { content: attr(data-label); float: left; color: var(--c-muted); margin-right: 8px; text-align: left; }
+  .costing-fit .costing-table--main tr.costing-detail td { text-align: left; }
 }
+
+/* Лист для PDF и JPEG: рисуется за краем окна, ширина как на компьютере — вид файла не зависит от устройства.
+   Карточки телефона сюда не попадают: они только внутри .costing-fit. */
+.costing-file-host { position: fixed; top: 0; left: -20000px; pointer-events: none; }
+.costing-file { width: 1400px; padding: 16px; box-sizing: border-box; background: var(--c-surface); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.costing-file .table-scroll { overflow: visible; }
+.costing-file .table th { position: static; }
+.costing-file .costing-toggle { display: none; }
 
 /* Печать: на листе только расчёт. */
 @media print {
